@@ -213,7 +213,7 @@
 
   #warzoneArena {
     position: fixed; inset: 0; z-index: 29; pointer-events: none;
-    background: radial-gradient(circle at 50% 45%, rgba(52,14,40,0.96), rgba(3,4,12,0.99) 70%);
+    background: transparent;
   }
   #warzoneArena.hidden { display: none; }
   .wz-top { position: absolute; top: 18px; left: 20px; right: 20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -259,6 +259,8 @@
   .wz-stat { font-size: 12px; font-weight: 700; color: #b98bff; }
   body.wz-arena #mobileControls { z-index: 31; }
   body.wz-arena #mobileActions { display: none; }
+  body.wz-arena #gameHud { display: none; }
+  body.wz-arena::after { display: none; }
 
   #hint {
     position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -837,7 +839,7 @@
           <li>No cheating, exploiting bugs, or attempts to disrupt the game.</li>
           <li><b>Autoclicking the generator is allowed</b> &mdash; auto-tapping or macroing item generation is fine.</li>
           <li><b>Autoclicking the shield is not allowed</b> &mdash; automating, macroing, or autoclicking your vault shield is bannable.</li>
-          <li>Do not scam or impersonate other players.</li>
+          <li>Trades are final and at your own risk. Check item values before accepting. Do not impersonate other players or staff, and never ask for passwords or account details.</li>
           <li>No spam, flooding, or advertising.</li>
           <li>Use trading, raiding and warzone wagers fairly; do not use alternate accounts to exploit them.</li>
           <li>Follow moderator instructions. Rule-breaking may result in a mute or ban.</li>

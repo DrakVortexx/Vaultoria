@@ -67,6 +67,13 @@ test('facing comes from movement input and hit tests respect it', () => {
   assert.strictEqual(w.inAttackRange(attacker, { x: 300, y: 100 }), false);
 });
 
+test('overlapping fighters always take melee damage', () => {
+  const attacker = { x: 200, y: 200, facing: { x: -1, y: 0 } };
+  assert.strictEqual(w.inAttackRange(attacker, { x: 200, y: 200 }), true);
+  assert.strictEqual(w.inAttackRange(attacker, { x: 205, y: 200 }), true);
+  assert.strictEqual(w.inAttackRange({ x: 200, y: 200, facing: { x: 0, y: 0 } }, { x: 240, y: 200 }), true);
+});
+
 test('attack cooldown and fight timeout decisions', () => {
   assert.strictEqual(w.canAttack(1000, 0), true);
   assert.strictEqual(w.canAttack(1000, 500), false);

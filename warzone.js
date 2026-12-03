@@ -98,11 +98,16 @@ function inAttackRange(attacker, target) {
   const dx = tcx - acx;
   const dy = tcy - acy;
   const dist = Math.hypot(dx, dy);
-  if (dist > ATTACK_REACH || dist < 0.001) return false;
+  if (!Number.isFinite(dist) || dist > ATTACK_REACH) return false;
+  // Fighters that fully (or nearly) overlap have no meaningful direction to
+  // the target, so a melee swing always connects regardless of facing.
+  if (dist < FIGHTER_W * 0.5) return true;
   const fx = Number(attacker.facing && attacker.facing.x);
   const fy = Number(attacker.facing && attacker.facing.y);
   if (!Number.isFinite(fx) || !Number.isFinite(fy)) return true;
-  return (dx / dist) * fx + (dy / dist) * fy > 0;
+  const flen = Math.hypot(fx, fy);
+  if (flen < 0.001) return true;
+  return (dx / dist) * (fx / flen) + (dy / dist) * (fy / flen) > 0;
 }
 
 function canAttack(now, lastAttackAt) {

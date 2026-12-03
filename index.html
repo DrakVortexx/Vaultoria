@@ -213,7 +213,7 @@
 
   #warzoneArena {
     position: fixed; inset: 0; z-index: 29; pointer-events: none;
-    background: radial-gradient(circle at 50% 45%, rgba(52,14,40,0.96), rgba(3,4,12,0.99) 70%);
+    background: transparent;
   }
   #warzoneArena.hidden { display: none; }
   .wz-top { position: absolute; top: 18px; left: 20px; right: 20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -259,6 +259,8 @@
   .wz-stat { font-size: 12px; font-weight: 700; color: #b98bff; }
   body.wz-arena #mobileControls { z-index: 31; }
   body.wz-arena #mobileActions { display: none; }
+  body.wz-arena #gameHud { display: none; }
+  body.wz-arena::after { display: none; }
 
   #hint {
     position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -836,7 +838,7 @@
           <li>No cheating, exploiting bugs, or attempts to disrupt the game.</li>
           <li><b>Autoclicking the generator is allowed</b> &mdash; auto-tapping or macroing item generation is fine.</li>
           <li><b>Autoclicking the shield is not allowed</b> &mdash; automating, macroing, or autoclicking your vault shield is bannable.</li>
-          <li>Do not scam or impersonate other players.</li>
+          <li>Trades are final and at your own risk. Check item values before accepting. Do not impersonate other players or staff, and never ask for passwords or account details.</li>
           <li>No spam, flooding, or advertising.</li>
           <li>Use trading, raiding and warzone wagers fairly; do not use alternate accounts to exploit them.</li>
           <li>Follow moderator instructions. Rule-breaking may result in a mute or ban.</li>
@@ -4021,6 +4023,17 @@ $('tradeSend').addEventListener('click', async () => {
   } catch (e) { toast('OOPS', e.message, null, '#ff6b8a'); }
 });
 
+function offerValue(offer) {
+  if (!offer) return 0;
+  let total = Number(offer.money) || 0;
+  const items = offer.items || {};
+  for (const key in items) {
+    if (!Object.prototype.hasOwnProperty.call(items, key)) continue;
+    total += itemValueKey(key) * (Number(items[key]) || 0);
+  }
+  return Math.max(0, Math.round(total));
+}
+
 function renderTrade() {
   if (!activeTrade || !activeTrade.you) return;
   const you = activeTrade.you;
@@ -4030,12 +4043,16 @@ function renderTrade() {
   const draft = $('tradeDraft');
   if (!mine || !theirs) return;
 
+  const youValue = offerValue(you);
+  const otherValue = offerValue(other);
+
   let html = '';
   for (const [key, qty] of Object.entries(you.items || {})) {
     const rar = rarityFor(baseName(key));
     html += '<li class="row"><span class="item-left"><span class="item-name">' + itemDisplayName(key) + '</span>' + mutBadge(key) + '</span><span class="item-count">x' + qty + '</span></li>';
   }
   if (you.money > 0) html += '<li class="row"><span class="name">Money</span><span class="item-count">$' + fmt(you.money) + '</span></li>';
+  if (youValue > 0) html += '<li class="row"><span class="name">Est. value</span><span class="item-count">$' + fmt(youValue) + '</span></li>';
   mine.innerHTML = html || '<li class="empty">Nothing offered</li>';
 
   html = '';
@@ -4044,6 +4061,7 @@ function renderTrade() {
     html += '<li class="row"><span class="item-left"><span class="item-name">' + itemDisplayName(key) + '</span>' + mutBadge(key) + '</span><span class="item-count">x' + qty + '</span></li>';
   }
   if (other.money > 0) html += '<li class="row"><span class="name">Money</span><span class="item-count">$' + fmt(other.money) + '</span></li>';
+  if (otherValue > 0) html += '<li class="row"><span class="name">Est. value</span><span class="item-count">$' + fmt(otherValue) + '</span></li>';
   theirs.innerHTML = html || '<li class="empty">Nothing offered</li>';
 
   const status = $('tradeStatus');
@@ -4053,6 +4071,11 @@ function renderTrade() {
     else if (you.locked) s = 'Your offer is locked. Waiting for them...';
     else if (other.locked) s = 'Their offer is locked. Lock yours to continue.';
     else s = 'Add items or money, then lock your offer.';
+    if (youValue > 0 && otherValue > 0 && Math.max(youValue, otherValue) >= Math.min(youValue, otherValue) * 2) {
+      s += youValue < otherValue
+        ? ' \u26a0 Your offer is worth much less than theirs \u2014 check values before accepting.'
+        : ' \u26a0 Their offer is worth much less than yours \u2014 check values before accepting.';
+    }
     status.textContent = s;
   }
 
@@ -4606,13 +4629,18 @@ function drawArena(now) {
   const fw = rules.fighterW || 40, fh = rules.fighterH || 58;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, viewW, viewH);
-  const scale = Math.max(0.3, Math.min((viewW - 40) / aw, (viewH - 180) / ah));
+  const padX = Math.max(12, Math.min(40, viewW * 0.04));
+  const padTop = Math.min(120, Math.max(84, viewH * 0.16));
+  const padBottom = Math.min(96, Math.max(64, viewH * 0.12));
+  const availW = Math.max(1, viewW - padX * 2);
+  const availH = Math.max(1, viewH - padTop - padBottom);
+  const scale = Math.max(0.05, Math.min(availW / aw, availH / ah));
   const ox = (viewW - aw * scale) / 2;
-  const oy = (viewH - ah * scale) / 2 + 20;
+  const oy = padTop + (availH - ah * scale) / 2;
   ctx.save();
   ctx.translate(ox, oy);
   ctx.scale(scale, scale);
-  ctx.fillStyle = 'rgba(12,8,22,0.9)';
+  ctx.fillStyle = '#0c0816';
   ctx.strokeStyle = 'rgba(255,92,138,0.55)';
   ctx.lineWidth = 3;
   ctx.shadowColor = 'rgba(255,92,138,0.5)';
@@ -4635,9 +4663,11 @@ function drawArena(now) {
       drawNameTag(r.x + fw / 2, r.y - 10, p.username || '?', color);
       if (p.fxUntil && now < p.fxUntil) {
         const a = 1 - (p.fxUntil - now) / 220;
+        const face = p.facing || { x: side === 'a' ? 1 : -1, y: 0 };
+        const faceAng = Math.atan2(Number(face.y) || 0, Number(face.x) || 0);
         ctx.save();
         ctx.translate(r.x + fw / 2, r.y + fh / 2);
-        if (p.facing && p.facing.x < 0) ctx.rotate(Math.PI);
+        ctx.rotate(faceAng);
         ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - a)).toFixed(3) + ')';
         ctx.lineWidth = 4;
         ctx.beginPath();

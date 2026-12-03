@@ -4690,6 +4690,16 @@ $('tradeSend').addEventListener('click', _asyncToGenerator(_regenerator().m(func
     }
   }, _callee7, null, [[1, 3]]);
 })));
+function offerValue(offer) {
+  if (!offer) return 0;
+  var total = Number(offer.money) || 0;
+  var items = offer.items || {};
+  for (var key in items) {
+    if (!Object.prototype.hasOwnProperty.call(items, key)) continue;
+    total += itemValueKey(key) * (Number(items[key]) || 0);
+  }
+  return Math.max(0, Math.round(total));
+}
 function renderTrade() {
   if (!activeTrade || !activeTrade.you) return;
   var you = activeTrade.you;
@@ -4698,6 +4708,8 @@ function renderTrade() {
   var theirs = $('tradeTheirs');
   var draft = $('tradeDraft');
   if (!mine || !theirs) return;
+  var youValue = offerValue(you);
+  var otherValue = offerValue(other);
   var html = '';
   for (var _i4 = 0, _Object$entries = Object.entries(you.items || {}); _i4 < _Object$entries.length; _i4++) {
     var _Object$entries$_i = _slicedToArray(_Object$entries[_i4], 2),
@@ -4707,6 +4719,7 @@ function renderTrade() {
     html += '<li class="row"><span class="item-left"><span class="item-name">' + itemDisplayName(key) + '</span>' + mutBadge(key) + '</span><span class="item-count">x' + qty + '</span></li>';
   }
   if (you.money > 0) html += '<li class="row"><span class="name">Money</span><span class="item-count">$' + fmt(you.money) + '</span></li>';
+  if (youValue > 0) html += '<li class="row"><span class="name">Est. value</span><span class="item-count">$' + fmt(youValue) + '</span></li>';
   mine.innerHTML = html || '<li class="empty">Nothing offered</li>';
   html = '';
   for (var _i5 = 0, _Object$entries2 = Object.entries(other.items || {}); _i5 < _Object$entries2.length; _i5++) {
@@ -4717,11 +4730,15 @@ function renderTrade() {
     html += '<li class="row"><span class="item-left"><span class="item-name">' + itemDisplayName(_key) + '</span>' + mutBadge(_key) + '</span><span class="item-count">x' + _qty + '</span></li>';
   }
   if (other.money > 0) html += '<li class="row"><span class="name">Money</span><span class="item-count">$' + fmt(other.money) + '</span></li>';
+  if (otherValue > 0) html += '<li class="row"><span class="name">Est. value</span><span class="item-count">$' + fmt(otherValue) + '</span></li>';
   theirs.innerHTML = html || '<li class="empty">Nothing offered</li>';
   var status = $('tradeStatus');
   if (status) {
     var s = '';
     if (you.locked && other.locked) s = "Both offers locked \u2014 confirm to complete";else if (you.locked) s = 'Your offer is locked. Waiting for them...';else if (other.locked) s = 'Their offer is locked. Lock yours to continue.';else s = 'Add items or money, then lock your offer.';
+    if (youValue > 0 && otherValue > 0 && Math.max(youValue, otherValue) >= Math.min(youValue, otherValue) * 2) {
+      s += youValue < otherValue ? " \u26A0 Your offer is worth much less than theirs \u2014 check values before accepting." : " \u26A0 Their offer is worth much less than yours \u2014 check values before accepting.";
+    }
     status.textContent = s;
   }
   var lockBtn = $('tradeLock');
@@ -5793,13 +5810,18 @@ function drawArena(now) {
     fh = rules.fighterH || 58;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, viewW, viewH);
-  var scale = Math.max(0.3, Math.min((viewW - 40) / aw, (viewH - 180) / ah));
+  var padX = Math.max(12, Math.min(40, viewW * 0.04));
+  var padTop = Math.min(120, Math.max(84, viewH * 0.16));
+  var padBottom = Math.min(96, Math.max(64, viewH * 0.12));
+  var availW = Math.max(1, viewW - padX * 2);
+  var availH = Math.max(1, viewH - padTop - padBottom);
+  var scale = Math.max(0.05, Math.min(availW / aw, availH / ah));
   var ox = (viewW - aw * scale) / 2;
-  var oy = (viewH - ah * scale) / 2 + 20;
+  var oy = padTop + (availH - ah * scale) / 2;
   ctx.save();
   ctx.translate(ox, oy);
   ctx.scale(scale, scale);
-  ctx.fillStyle = 'rgba(12,8,22,0.9)';
+  ctx.fillStyle = '#0c0816';
   ctx.strokeStyle = 'rgba(255,92,138,0.55)';
   ctx.lineWidth = 3;
   ctx.shadowColor = 'rgba(255,92,138,0.5)';
@@ -5836,9 +5858,14 @@ function drawArena(now) {
       drawNameTag(r.x + fw / 2, r.y - 10, p.username || '?', color);
       if (p.fxUntil && now < p.fxUntil) {
         var a = 1 - (p.fxUntil - now) / 220;
+        var face = p.facing || {
+          x: side === 'a' ? 1 : -1,
+          y: 0
+        };
+        var faceAng = Math.atan2(Number(face.y) || 0, Number(face.x) || 0);
         ctx.save();
         ctx.translate(r.x + fw / 2, r.y + fh / 2);
-        if (p.facing && p.facing.x < 0) ctx.rotate(Math.PI);
+        ctx.rotate(faceAng);
         ctx.strokeStyle = 'rgba(255,255,255,' + (0.8 * (1 - a)).toFixed(3) + ')';
         ctx.lineWidth = 4;
         ctx.beginPath();
