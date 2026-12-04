@@ -3168,6 +3168,8 @@ function renderVault() {
   $('money').textContent = '$' + fmt(state.money);
   $('bMoney').textContent = '$' + fmt(state.money);
   $('mMoney').textContent = '$' + fmt(state.money);
+  $('wMoney').textContent = '$' + fmt(state.money);
+  $('tMoney').textContent = '$' + fmt(state.money);
   $('hudMoney').textContent = fmt(state.money);
   if (lastMoneyShown != null && state.money > lastMoneyShown) {
     const hm = $('hudMoney');
@@ -3528,6 +3530,7 @@ async function doOfflineUpgrade(level) {
     const r = await api('/offline/upgrade', { method: 'POST' });
     state = r.state; sfxBuy();
     toast('UPGRADED', 'Offline rewards upgraded to level ' + r.level, null, '#8affd8');
+    renderVault();
     renderOffline();
   } catch (err) { toast('OOPS', err.message, null, '#ff6b8a'); }
 }
@@ -3536,6 +3539,7 @@ async function doOfflineClaim() {
     const r = await api('/offline/claim', { method: 'POST' });
     state = r.state; sfxBuy();
     toast('EARNINGS', 'Claimed $' + fmt(r.earnings) + ' from ' + r.hours.toFixed(1) + ' hours offline', null, '#7bdc78');
+    renderVault();
     renderOffline();
   } catch (err) { toast('OOPS', err.message, null, '#ff6b8a'); }
 }
