@@ -1006,9 +1006,8 @@ app.post('/api/upgrade', dbReady, auth, rateLimit('upgrade', 30, 10000), async (
     const newMoney = money - cost;
     
     // Evaluate achievements with the new level
-    const levelRow = { level: newLevel };
-    const res = evaluateAch(stats, newLevel, achievements);
-    const finalMoney = newMoney + res.reward;
+    const achResult = evaluateAch(stats, newLevel, achievements);
+    const finalMoney = newMoney + achResult.reward;
     
     // Single update with level and money
     await client.query(
@@ -1019,7 +1018,7 @@ app.post('/api/upgrade', dbReady, auth, rateLimit('upgrade', 30, 10000), async (
     await client.query('COMMIT');
 
     const fresh = await stateFor(pool, req.user.id);
-    res.json({ ok: true, level: newLevel, cost, state: publicState(fresh), newAch: res.earned });
+    res.json({ ok: true, level: newLevel, cost, state: publicState(fresh), newAch: achResult.earned });
   } catch (e) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('[upgrade]', e.message);
