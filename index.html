@@ -882,8 +882,6 @@
         <button class="hud-btn" id="marketBtn" type="button">Market</button>
         <button class="hud-btn bazaar" id="bazaarBtn" type="button">Bazaar</button>
         <button class="hud-btn" id="leadBtn" type="button">Leaders</button>
-        <button class="hud-btn" id="tradeBtn" type="button">Trade</button>
-        <button class="hud-btn warzone" id="warzoneBtn" type="button">Warzone</button>
         <button class="hud-btn" id="leaveBtn" type="button">Leave</button>
       </div>
     </div>
@@ -3604,7 +3602,7 @@ function renderAch() {
  * BAZAAR
  * ============================================================= */
 $('bazaarBtn').addEventListener('click', () => { ac(); openBazaar(); });
-$('tradeBtn').addEventListener('click', () => { ac(); openTrade(); });
+// Trade button removed - access trade through the map
 function openBazaar() {
   if (!inGame) return;
   closeAllModals();
@@ -4182,7 +4180,7 @@ function openWarzone() {
   wzRenderOnline();
   wzRenderHistory();
 }
-$('warzoneBtn').addEventListener('click', () => { ac(); openWarzone(); });
+// Warzone button removed - access warzone through the map
 const wzMobileBtn = $('mActionsWarzone');
 if (wzMobileBtn) wzMobileBtn.addEventListener('click', () => { ac(); openWarzone(); });
 
