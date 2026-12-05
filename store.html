@@ -37,7 +37,7 @@
     text-decoration: none; padding: 8px 16px; border-radius: 20px;
     border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); }
   .back:hover { color: #fff; background: rgba(255,255,255,0.12); }
-  .wrap { width: min(560px, 92vw); margin: 48px auto 64px; }
+  .wrap { width: min(640px, 94vw); margin: 48px auto 64px; }
   h1 { text-align: center; font-size: 30px; font-weight: 800; letter-spacing: 4px;
     margin: 0 0 6px; color: #ffd76a; text-shadow: 0 0 26px rgba(255,215,90,0.45); }
   .sub { text-align: center; color: #8b93bd; font-size: 13px; letter-spacing: 1px;
@@ -95,6 +95,65 @@
   .spinner { color: #8b93bd; font-size: 14px; text-align: center; padding: 40px 0; }
   .login-note { text-align: center; color: #8b93bd; font-size: 13px; margin-top: 10px; }
   .login-note a { color: #4fd1ff; }
+
+  /* ---------------- Battle Pass ---------------- */
+  .bp-head { background: rgba(11,13,29,0.9); border: 1px solid rgba(255,215,90,0.25);
+    border-radius: 22px; padding: 22px 24px; margin-bottom: 16px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 50px rgba(255,215,90,0.08); }
+  .bp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .bp-season { font-size: 20px; font-weight: 800; color: #ffd76a; letter-spacing: 1px; }
+  .bp-tierlabel { font-size: 13px; color: #8b93bd; margin-top: 4px; }
+  .bp-big { font-size: 28px; font-weight: 800; color: #fff; white-space: nowrap; }
+  .bp-big small { font-size: 13px; color: #5a6188; font-weight: 700; }
+  .bp-bar { height: 12px; border-radius: 8px; background: rgba(255,255,255,0.08); overflow: hidden; margin: 16px 0 8px; }
+  .bp-bar > span { display: block; height: 100%; border-radius: 8px;
+    background: linear-gradient(90deg, #6d4dff, #4fd1ff, #ffd76a); transition: width 0.4s ease; }
+  .bp-progress-text { font-size: 12px; color: #8b93bd; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .bp-products { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .bp-product { flex: 1; min-width: 220px; background: rgba(11,13,29,0.9);
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 16px; }
+  .bp-product h4 { margin: 0 0 4px; font-size: 15px; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bp-product p { margin: 0 0 12px; font-size: 12px; color: #8b93bd; line-height: 1.4; }
+  .bp-price { color: #7bdc78; font-size: 16px; font-weight: 800; white-space: nowrap; }
+  .bp-buy { padding: 10px 18px; font-size: 13px; }
+  .bp-section-title { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #9aa2cc; font-weight: 800; margin: 4px 0 10px; }
+  .bp-claimall { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .bp-claimall button { flex: 1; min-width: 120px; font-family: inherit; cursor: pointer;
+    font-size: 12px; font-weight: 800; letter-spacing: 1px; padding: 10px 8px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #c3c8e6; }
+  .bp-claimall button:not(:disabled):hover { background: rgba(255,255,255,0.12); color: #fff; }
+  .bp-claimall button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .bp-tier { background: rgba(11,13,29,0.85); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .bp-tier.milestone { border-color: rgba(255,215,90,0.35); }
+  .bp-tier.current { box-shadow: 0 0 0 1px rgba(79,209,255,0.6), 0 0 24px rgba(79,209,255,0.12); }
+  .bp-tier-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .bp-tiernum { font-size: 13px; font-weight: 800; letter-spacing: 1px; color: #c3c8e6; }
+  .bp-tier.current .bp-tiernum { color: #4fd1ff; }
+  .bp-tierxp { font-size: 11px; color: #5a6188; }
+  .bp-track-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,0.05); }
+  .bp-track-row:first-of-type { border-top: none; }
+  .bp-track-name { width: 66px; flex: none; font-size: 10px; font-weight: 800; letter-spacing: 1px; }
+  .bp-track-name.free { color: #8b93bd; }
+  .bp-track-name.plus { color: #4fd1ff; }
+  .bp-track-name.premium { color: #ffd76a; }
+  .bp-cell { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .bp-cell.locked .bp-reward { opacity: 0.45; }
+  .bp-reward { font-size: 13px; font-weight: 700; color: #e8eaf2; line-height: 1.2; }
+  .bp-money { color: #7bdc78; }
+  .bp-cosmetic { color: #b98bff; }
+  .bp-sub { display: block; font-size: 9px; letter-spacing: 1px; color: #5a6188; font-weight: 700; margin-top: 1px; }
+  .bp-tag { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #8b93bd; padding: 4px 8px;
+    border-radius: 10px; background: rgba(255,255,255,0.05); white-space: nowrap; }
+  .bp-tag.ok { color: #7bdc78; background: rgba(123,220,120,0.12); }
+  .bp-tag.lock { color: #ffb648; background: rgba(255,182,72,0.12); }
+  .bp-claim { font-family: inherit; font-weight: 800; letter-spacing: 1px; cursor: pointer;
+    padding: 7px 14px; font-size: 12px; border: none; border-radius: 10px; color: #04110a;
+    background: linear-gradient(135deg, #7bdc78, #4fd1ff); white-space: nowrap; }
+  .bp-claim:hover:not(:disabled) { filter: brightness(1.1); }
+  .bp-claim:disabled { opacity: 0.5; cursor: not-allowed; }
+  .bp-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: #8b93bd; margin-bottom: 12px; }
+  .bp-legend b { color: #c3c8e6; }
 </style>
 </head>
 <body>
@@ -114,21 +173,7 @@
       <div id="storeBody"><div class="spinner">Loading store...</div></div>
     </section>
     <section class="panel" id="passPanel" role="tabpanel">
-      <div class="product">
-        <div class="p-head">
-          <div style="display:flex;gap:14px;align-items:flex-start">
-            <div class="p-icon">&#127942;</div>
-            <div><div class="p-name">Battle Pass</div>
-            <div class="p-desc">Seasons, tiers, and exclusive rewards are on the way. Check back soon.</div></div>
-          </div>
-          <span class="soon-tag">COMING SOON</span>
-        </div>
-        <div class="tier-row">
-          <div class="tier"><div class="tier-icon">&#128176;</div><div class="tier-label">FREE TIERS</div></div>
-          <div class="tier"><div class="tier-icon">&#10024;</div><div class="tier-label">PREMIUM TIERS</div></div>
-          <div class="tier"><div class="tier-icon">&#127775;</div><div class="tier-label">EXCLUSIVE REWARDS</div></div>
-        </div>
-      </div>
+      <div id="passBody"><div class="spinner">Loading Battle Pass...</div></div>
     </section>
     <div class="note">Secure checkout by <b>Stripe</b>. All sales are final. Items are delivered to your account instantly.</div>
   </div>
@@ -154,9 +199,20 @@ function esc(s) {
   });
 }
 function money(cents) { return '$' + (cents / 100).toFixed(2); }
+var SUF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+function fmtMoney(n) {
+  n = Math.floor(Number(n) || 0);
+  if (n < 1000) return '$' + n;
+  var i = 0;
+  while (n >= 1000 && i < SUF.length - 1) { n /= 1000; i++; }
+  var v = n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2);
+  return '$' + v + SUF[i];
+}
 
 var body = document.getElementById('storeBody');
+var passBody = document.getElementById('passBody');
 var tabs = document.querySelectorAll('.tab');
+var bp = null;
 
 function selectTab(name) {
   for (var i = 0; i < tabs.length; i++) {
@@ -171,6 +227,16 @@ for (var i = 0; i < tabs.length; i++) {
   tabs[i].addEventListener('click', function () { selectTab(this.getAttribute('data-tab')); });
 }
 
+function showMsg(text, isErr) {
+  var m = document.getElementById('storeMsg');
+  if (!m) return;
+  m.textContent = text;
+  m.className = 'msg ' + (isErr ? 'err' : 'ok');
+}
+
+/* =============================================================
+ * COSMETICS
+ * ============================================================= */
 function renderProduct(prod, stripeReady) {
   var wrap = document.createElement('div');
   wrap.className = 'product-wrap';
@@ -209,13 +275,6 @@ function renderProduct(prod, stripeReady) {
   body.appendChild(wrap);
 }
 
-function showMsg(text, isErr) {
-  var m = document.getElementById('storeMsg');
-  if (!m) return;
-  m.textContent = text;
-  m.className = 'msg ' + (isErr ? 'err' : 'ok');
-}
-
 function load() {
   if (!token) {
     body.innerHTML = '<div class="spinner">You need to be signed in to visit the store.<div class="login-note"><a href="/">Sign in to Vaultoria</a> first.</div></div>';
@@ -233,26 +292,197 @@ function load() {
   });
 }
 
-// Returning from Stripe Checkout: verify the session and grant the item.
+/* =============================================================
+ * BATTLE PASS
+ * ============================================================= */
+function trackUnlocked(track) {
+  if (!bp) return false;
+  if (track === 'free') return true;
+  if (track === 'plus') return !!(bp.plus || bp.premium);
+  if (track === 'premium') return !!bp.premium;
+  return false;
+}
+function claimedHas(track, tier) {
+  return !!(bp && bp.claimed && bp.claimed[track] && bp.claimed[track].indexOf(tier) !== -1);
+}
+function claimableCount(track) {
+  if (!bp || !trackUnlocked(track)) return 0;
+  var n = 0;
+  for (var t = 1; t <= bp.tier; t++) if (!claimedHas(track, t)) n++;
+  return n;
+}
+function rewardLabel(r) {
+  if (!r) return '';
+  if (r.type === 'money') return '<span class="bp-reward bp-money">' + fmtMoney(r.amount) + '</span>';
+  return '<span class="bp-reward bp-cosmetic">' + (r.icon ? r.icon + ' ' : '') + esc(r.name) +
+    '<span class="bp-sub">COSMETIC</span></span>';
+}
+function rewardCell(track, tier, reward) {
+  var unlocked = trackUnlocked(track);
+  var reachable = tier <= bp.tier;
+  var label = rewardLabel(reward);
+  if (!reachable) return '<div class="bp-cell locked">' + label + '<span class="bp-tag">TIER ' + tier + '</span></div>';
+  if (!unlocked) return '<div class="bp-cell locked">' + label + '<span class="bp-tag lock">LOCKED</span></div>';
+  if (claimedHas(track, tier)) return '<div class="bp-cell">' + label + '<span class="bp-tag ok">CLAIMED</span></div>';
+  return '<div class="bp-cell">' + label +
+    '<button class="bp-claim" data-track="' + track + '" data-tier="' + tier + '" type="button">CLAIM</button></div>';
+}
+
+function renderPass() {
+  if (!bp) return;
+  var max = bp.maxTier, tier = bp.tier;
+  var pct = tier >= max ? 100 : (bp.xpForNext ? Math.min(100, (bp.xpInto / bp.xpForNext) * 100) : 0);
+  var progText = tier >= max ? 'MAX TIER REACHED' : (bp.xpInto + ' / ' + bp.xpForNext + ' XP to Tier ' + (tier + 1));
+
+  var html = '<div class="bp-head">' +
+    '<div class="bp-top"><div>' +
+      '<div class="bp-season">' + esc(bp.seasonName) + '</div>' +
+      '<div class="bp-tierlabel">Earn ' + bp.xpPerMinute + ' XP for every minute you play.</div>' +
+    '</div>' +
+    '<div class="bp-big">Tier ' + tier + '<small> / ' + max + '</small></div></div>' +
+    '<div class="bp-bar"><span style="width:' + pct.toFixed(1) + '%"></span></div>' +
+    '<div class="bp-progress-text"><span>' + esc(progText) + '</span><span>' + bp.xp + ' XP total</span></div>' +
+  '</div>';
+
+  var prods = '';
+  if (bp.products && bp.products.length) {
+    for (var i = 0; i < bp.products.length; i++) {
+      var p = bp.products[i];
+      prods += '<div class="bp-product">' +
+        '<h4><span>' + esc(p.name) + '</span><span class="bp-price">' + money(p.priceCents) + '</span></h4>' +
+        '<p>' + esc(p.description) + '</p>' +
+        (p.owned
+          ? '<span class="owned-tag">OWNED</span>'
+          : '<button class="btn bp-buy" data-product="' + p.id + '" type="button"' + (bp.stripeReady ? '' : ' disabled') + '>UNLOCK</button>') +
+      '</div>';
+    }
+  }
+  if (prods) {
+    html += '<div class="bp-section-title">Upgrade your pass</div><div class="bp-products">' + prods + '</div>';
+  }
+
+  html += '<div class="bp-legend">' +
+    '<span><b>Free</b> always unlocked</span>' +
+    '<span><b>Plus</b> ' + (bp.plus || bp.premium ? 'unlocked' : money(299)) + '</span>' +
+    '<span><b>Premium</b> ' + (bp.premium ? 'unlocked' : money(499)) + '</span>' +
+  '</div>';
+
+  html += '<div class="bp-claimall">';
+  var tracks = ['free', 'plus', 'premium'];
+  for (var j = 0; j < tracks.length; j++) {
+    var tr = tracks[j];
+    var cnt = claimableCount(tr);
+    html += '<button type="button" data-claimall="' + tr + '"' + (cnt ? '' : ' disabled') + '>' +
+      'CLAIM ALL ' + tr.toUpperCase() + (cnt ? ' (' + cnt + ')' : '') + '</button>';
+  }
+  html += '</div>';
+
+  for (var t = 1; t <= max; t++) {
+    var info = bp.tiers[t - 1];
+    var milestone = (info.free.type === 'cosmetic' || info.plus.type === 'cosmetic' || info.premium.type === 'cosmetic');
+    var cls = 'bp-tier' + (milestone ? ' milestone' : '') + (t === tier ? ' current' : '');
+    html += '<div class="' + cls + '">' +
+      '<div class="bp-tier-top">' +
+        '<span class="bp-tiernum">TIER ' + t + (t === tier ? ' \u00b7 CURRENT' : '') + '</span>' +
+        '<span class="bp-tierxp">' + info.xp + ' XP</span>' +
+      '</div>' +
+      '<div class="bp-track-row"><span class="bp-track-name free">FREE</span>' + rewardCell('free', t, info.free) + '</div>' +
+      '<div class="bp-track-row"><span class="bp-track-name plus">PLUS</span>' + rewardCell('plus', t, info.plus) + '</div>' +
+      '<div class="bp-track-row"><span class="bp-track-name premium">PREMIUM</span>' + rewardCell('premium', t, info.premium) + '</div>' +
+    '</div>';
+  }
+
+  passBody.innerHTML = html;
+
+  passBody.querySelectorAll('.bp-buy').forEach(function (btn) {
+    btn.addEventListener('click', function () { buyBattlePass(btn.getAttribute('data-product'), btn); });
+  });
+  passBody.querySelectorAll('[data-claimall]').forEach(function (btn) {
+    btn.addEventListener('click', function () { claimReward(btn.getAttribute('data-claimall'), null, btn); });
+  });
+  passBody.querySelectorAll('.bp-claim').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      claimReward(btn.getAttribute('data-track'), Number(btn.getAttribute('data-tier')), btn);
+    });
+  });
+}
+
+function buyBattlePass(productId, btn) {
+  btn.disabled = true;
+  btn.textContent = 'REDIRECTING...';
+  api('/store/checkout', { method: 'POST', body: JSON.stringify({ productId: productId }) })
+    .then(function (r) { if (r.url) window.location.href = r.url; else throw new Error('No checkout URL'); })
+    .catch(function (e) {
+      showMsg(e.message, true);
+      btn.disabled = false;
+      btn.textContent = 'UNLOCK';
+    });
+}
+
+function claimReward(track, tier, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  var payload = tier == null ? { track: track, all: true } : { track: track, tier: tier };
+  api('/battlepass/claim', { method: 'POST', body: JSON.stringify(payload) }).then(function (r) {
+    bp = r.battlepass;
+    var parts = [];
+    if (r.money > 0) parts.push(fmtMoney(r.money) + ' money');
+    if (r.newCosmetics && r.newCosmetics.length) {
+      parts.push(r.newCosmetics.map(function (c) { return c.name; }).join(', '));
+    }
+    showMsg('Claimed ' + (parts.length ? parts.join(' + ') : 'reward') + '!', false);
+    renderPass();
+  }).catch(function (e) {
+    showMsg(e.message, true);
+    if (btn) { btn.disabled = false; btn.textContent = track ? 'CLAIM' : 'CLAIM'; }
+    renderPass();
+  });
+}
+
+function loadPass() {
+  if (!token) {
+    passBody.innerHTML = '<div class="spinner">You need to be signed in to view the Battle Pass.<div class="login-note"><a href="/">Sign in to Vaultoria</a> first.</div></div>';
+    return;
+  }
+  passBody.innerHTML = '<div class="spinner">Loading Battle Pass...</div>';
+  api('/battlepass').then(function (r) {
+    bp = r;
+    renderPass();
+  }).catch(function (e) {
+    passBody.innerHTML = '<div class="spinner">' + esc(e.message || 'Could not load Battle Pass') + '</div>';
+  });
+}
+
+/* =============================================================
+ * RETURN FROM STRIPE + BOOT
+ * ============================================================= */
 var params = new URLSearchParams(window.location.search);
-if (params.get('purchase') === 'success') {
-  var sessionId = params.get('session_id');
+var fromPurchase = params.get('purchase') === 'success';
+var sessionId = params.get('session_id');
+var initialTab = params.get('tab') === 'pass' ? 'pass' : 'cosmetics';
+
+if (fromPurchase) {
   params.delete('purchase'); params.delete('session_id');
   var qs = params.toString();
   history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : ''));
-  if (token && sessionId) {
-    body.innerHTML = '<div class="spinner">Confirming your purchase...</div>';
-    api('/store/verify?session_id=' + encodeURIComponent(sessionId)).then(function () {
-      showMsg('Purchase complete! Your item is ready in game.', false);
-      load();
-    }).catch(function (e) {
-      body.innerHTML = '<div class="spinner">' + esc(e.message || 'Could not verify purchase') + '</div>';
-      load();
-    });
-  }
 }
 
-load();
+selectTab(initialTab);
+
+if (fromPurchase && token && sessionId) {
+  var confirming = '<div class="spinner">Confirming your purchase...</div>';
+  body.innerHTML = confirming;
+  passBody.innerHTML = confirming;
+  api('/store/verify?session_id=' + encodeURIComponent(sessionId)).then(function () {
+    showMsg('Purchase complete! Your rewards are ready.', false);
+    load(); loadPass();
+  }).catch(function (e) {
+    showMsg(e.message || 'Could not verify purchase', true);
+    load(); loadPass();
+  });
+} else {
+  load();
+  loadPass();
+}
 </script>
 </body>
 </html>

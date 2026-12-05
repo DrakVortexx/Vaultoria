@@ -819,6 +819,11 @@
         <div class="dc-title">Store</div>
         <div class="dc-desc">Exclusive items and effects for real keepers.</div>
       </button>
+      <button class="dash-card" id="battlePassBtn" type="button">
+        <div class="dc-icon">&#127942;</div>
+        <div class="dc-title">Battle Pass</div>
+        <div class="dc-desc" id="battlePassCardDesc">Earn Season rewards just by playing.</div>
+      </button>
       <button class="dash-card event-card" id="eventBtn" type="button">
         <span class="event-badge hidden" id="eventBadge">LIVE</span>
         <div class="dc-icon">&#10024;</div>
@@ -2051,6 +2056,7 @@ $('friendsBtn').addEventListener('click', () => { window.location.href = '/frien
 $('settingsBtn').addEventListener('click', () => { window.location.href = '/settings'; });
 $('customizeBtn').addEventListener('click', () => { window.location.href = '/customize'; });
 $('storeBtn').addEventListener('click', () => { window.location.href = '/store'; });
+$('battlePassBtn').addEventListener('click', () => { window.location.href = '/store?tab=pass'; });
 
 /* =============================================================
  * STORE
@@ -2696,7 +2702,12 @@ function drawTrail(id, kind, now) {
         ctx.stroke();
       }
     } else {
-      const hue = kind === 'rainbow' ? (now / 12 + i * 14) % 360 : kind === 'fire' ? 18 + (i / arr.length) * 26 : 265;
+      const hue = kind === 'rainbow' ? (now / 12 + i * 14) % 360
+        : kind === 'fire' ? 18 + (i / arr.length) * 26
+        : kind === 'aurora' ? (now / 30 + i * 9) % 360
+        : kind === 'void' ? 276
+        : kind === 'cosmic' ? 205 + Math.sin(now / 240 + i) * 28
+        : 265;
       const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz * 2);
       g.addColorStop(0, 'hsla(' + hue + ',95%,72%,' + a.toFixed(3) + ')');
       g.addColorStop(1, 'hsla(' + hue + ',95%,60%,0)');
@@ -3180,6 +3191,8 @@ function renderVault() {
   $('genLevel').textContent = state.level;
   $('luckDisplay').textContent = '+' + Math.round((state.luckBonus || 0) * 100) + '%';
   $('badgeLevel').textContent = state.level;
+  const bpc = $('battlePassCardDesc');
+  if (bpc && state.bpTier != null) bpc.textContent = 'Season 1 \u00b7 Tier ' + state.bpTier + ' / 50';
 
   const gb = $('genBuy');
   if (state.level >= MAX_LEVEL) {

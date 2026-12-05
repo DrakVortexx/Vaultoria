@@ -159,6 +159,14 @@ ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS last_offline  TIMESTAMPTZ;
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS custom_color  TEXT        NOT NULL DEFAULT '47';
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS custom_trail  TEXT        NOT NULL DEFAULT 'none';
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS custom_glow   TEXT        NOT NULL DEFAULT 'none';
+-- Battle pass progress. XP is earned from playtime; cosmetics is a JSON array of
+-- unlocked cosmetic keys ("trail:aurora", "color:160", ...). Season 1 for now.
+ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS bp_season    INTEGER     NOT NULL DEFAULT 1;
+ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS bp_xp        BIGINT      NOT NULL DEFAULT 0;
+ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS bp_claimed   JSONB       NOT NULL DEFAULT '{"free":[],"plus":[],"premium":[]}'::jsonb;
+ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS bp_plus      BOOLEAN     NOT NULL DEFAULT FALSE;
+ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS bp_premium   BOOLEAN     NOT NULL DEFAULT FALSE;
+ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS bp_cosmetics JSONB       NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS wz_wins       INTEGER     NOT NULL DEFAULT 0;
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS wz_losses     INTEGER     NOT NULL DEFAULT 0;
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS wz_money_won  BIGINT      NOT NULL DEFAULT 0;
@@ -194,5 +202,13 @@ UPDATE player_state
 UPDATE player_state
    SET daily = coalesce(daily, '{}'::jsonb)
  WHERE daily IS NULL OR jsonb_typeof(daily) <> 'object';
+
+-- Ensure battle pass claim/cosmetic JSON has the expected shape
+UPDATE player_state
+   SET bp_claimed = '{"free":[],"plus":[],"premium":[]}'::jsonb
+ WHERE bp_claimed IS NULL OR jsonb_typeof(bp_claimed) <> 'object';
+UPDATE player_state
+   SET bp_cosmetics = '[]'::jsonb
+ WHERE bp_cosmetics IS NULL OR jsonb_typeof(bp_cosmetics) <> 'array';
 
 COMMIT;
