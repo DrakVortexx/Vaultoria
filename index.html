@@ -2153,6 +2153,7 @@ function connectWS() {
     else if (msg.type === 'electric' || msg.type === 'electricNotice') onElectricMsg(msg);
     else if (msg.type === 'wheel') onWheelMsg(msg);
     else if (msg.type === 'restart') onRestart();
+    else if (msg.type === 'spectate') onSpectate(msg);
     else if (msg.type === 'reload') location.reload();
     else if (msg.type === 'announce') announce(msg.text);
     else if (msg.type === 'adminGift') { toast('GIFT', msg.text || 'An admin gave you an item', null, '#4fd1ff'); if (state) refreshState().catch(() => {}); }
@@ -4991,6 +4992,88 @@ async function openBossModal() {
 
 $('adminBtn').addEventListener('click', openAdminModal);
 
+/* =============================================================
+ * SPECTATE (admin). Players report which panel is open; the admin
+ * sees a live HUD with position, panel and a short history.
+ * ============================================================= */
+const PANEL_NAMES = { vaultModal: 'Vault', bazaarModal: 'Bazaar', marketModal: 'Market', leaderModal: 'Leaderboard',
+  wheelModal: 'Electric Wheel', bossModal: 'World Boss', tradeModal: 'Trade', warzoneModal: 'Warzone menu', adminModal: 'Admin Panel' };
+function currentUi() {
+  if (typeof inArena !== 'undefined' && inArena) return { panel: 'Warzone arena', detail: '' };
+  for (const id in PANEL_NAMES) {
+    const el = $(id);
+    if (el && !el.classList.contains('hidden')) {
+      let detail = '';
+      const tab = el.querySelector('.tab.active');
+      if (tab) detail = tab.textContent.trim();
+      return { panel: PANEL_NAMES[id], detail };
+    }
+  }
+  return { panel: 'World', detail: '' };
+}
+let lastUiKey = '';
+setInterval(() => {
+  if (!inGame || !ws) return;
+  const u = currentUi();
+  const key = u.panel + '|' + u.detail;
+  if (key === lastUiKey) return;
+  lastUiKey = key;
+  wsSend({ type: 'ui', panel: u.panel, detail: u.detail });
+}, 300);
+
+let spectateId = null, spectateLog = [];
+function spectateBar() {
+  let bar = $('spectateBar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'spectateBar';
+  bar.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;background:rgba(10,12,24,.94);' +
+    'border:1px solid #4fd1ff;border-radius:12px;padding:10px 14px;color:#e8f4ff;font:13px/1.4 system-ui,sans-serif;min-width:280px;max-width:92vw;display:none';
+  document.body.appendChild(bar);
+  return bar;
+}
+function startSpectate(userId, name) {
+  if (!ws) return toast('OOPS', 'Join a world first so you have a live connection.', null, '#ff6b8a');
+  spectateId = userId; spectateLog = [];
+  wsSend({ type: 'spectateStart', userId });
+  closeAllModals();
+  toast('ADMIN', 'Watching ' + name, null, '#4fd1ff');
+}
+function stopSpectate() {
+  spectateId = null; spectateLog = [];
+  wsSend({ type: 'spectateStop' });
+  spectateBar().style.display = 'none';
+}
+function onSpectate(m) {
+  if (!spectateId) return;
+  const bar = spectateBar();
+  bar.style.display = 'block';
+  bar.textContent = '';
+  const title = document.createElement('div');
+  title.style.fontWeight = '700';
+  const stop = document.createElement('button');
+  stop.textContent = 'Stop'; stop.className = 'mini-btn'; stop.style.cssText = 'float:right;margin-left:12px';
+  stop.addEventListener('click', stopSpectate);
+  bar.appendChild(stop);
+  if (!m.online) {
+    title.textContent = 'Player is offline';
+    bar.appendChild(title);
+    return;
+  }
+  const label = m.panel + (m.detail ? ' \u203a ' + m.detail : '');
+  if (!spectateLog.length || spectateLog[spectateLog.length - 1].label !== label) {
+    spectateLog.push({ label, at: new Date() });
+    if (spectateLog.length > 8) spectateLog.shift();
+  }
+  title.textContent = 'Watching ' + m.username + ' \u00b7 World ' + m.worldId;
+  const now = document.createElement('div');
+  now.textContent = 'Now: ' + label + '  (' + m.x + ', ' + m.y + ')';
+  const hist = document.createElement('div');
+  hist.style.cssText = 'opacity:.7;margin-top:4px;font-size:12px';
+  hist.textContent = spectateLog.slice(0, -1).reverse().map(e => e.at.toLocaleTimeString() + ' ' + e.label).join('  |  ');
+  bar.appendChild(title); bar.appendChild(now); if (hist.textContent) bar.appendChild(hist);
+}
+
 async function openAdminModal() {
   closeAllModals();
   $('adminModal').classList.remove('hidden');
@@ -5036,6 +5119,7 @@ function renderAdminUsers(users) {
     const li = document.createElement('li');
     li.innerHTML = '<div class="admin-user-info"><span class="admin-user-name">' + esc(u.username) + (u.isAdmin ? ' <span style="color:#b98bff;">[ADMIN]</span>' : '') + ' ' + status + '</span><span class="admin-user-meta">Lv ' + u.level + ' \u00b7 $' + fmt(u.money) + (u.online ? ' \u00b7 <span style="color:#7bdc78;">Online</span>' : ' \u00b7 Offline') + '</span></div>' +
       '<div class="admin-user-actions">' +
+      (u.online ? '<button class="mini-btn" data-admin-watch="' + esc(u.username) + '">Watch</button> ' : '') +
       '<button class="mini-btn" data-admin-kick="' + esc(u.username) + '">Kick</button> ' +
       '<button class="mini-btn' + (muted ? ' warn' : '') + '" data-admin-mute="' + esc(u.username) + '">' + (muted ? 'Unmute' : 'Mute') + '</button> ' +
       '<button class="mini-btn' + (banned ? ' warn' : '') + '" data-admin-ban="' + esc(u.username) + '">' + (banned ? 'Unban' : 'Ban') + '</button> ' +
@@ -5047,6 +5131,8 @@ function renderAdminUsers(users) {
       '<button class="mini-btn" data-admin-rmm="' + esc(u.username) + '">Rem Mut</button> ' +
       '<button class="mini-btn ghost" data-admin-clr="' + esc(u.username) + '">Clear</button> ' +
       '<button class="mini-btn ghost" data-admin-rst="' + esc(u.username) + '">Reset</button></div>';
+    const wb = li.querySelector('[data-admin-watch]');
+    if (wb) wb.addEventListener('click', () => startSpectate(u.id, u.username));
     li.querySelector('[data-admin-kick]').addEventListener('click', () => adminKick(u.username));
     li.querySelector('[data-admin-mute]').addEventListener('click', () => adminMute(u.username));
     li.querySelector('[data-admin-ban]').addEventListener('click', () => adminBan(u.username));
