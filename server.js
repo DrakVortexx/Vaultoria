@@ -3657,6 +3657,30 @@ setInterval(() => {
   }
 }, 20000);
 
+/* ---------------------------------------------------------------
+ * Admin spectating
+ * An admin can watch one player's position and which panel they have
+ * open. No pixels are streamed; players send small 'ui' updates.
+ * ------------------------------------------------------------- */
+function spectatePush(adminWs) {
+  if (!adminWs.spectating || adminWs.readyState !== 1) return;
+  const target = socketOfUserGlobal(adminWs.spectating);
+  if (!target) {
+    adminWs.send(JSON.stringify({ type: 'spectate', online: false, userId: adminWs.spectating }));
+    return;
+  }
+  const entry = presence.get(target.serverId)?.get(target.userId);
+  const ui = target.ui || { panel: 'world', detail: '', since: 0 };
+  adminWs.send(JSON.stringify({
+    type: 'spectate', online: true, userId: target.userId, username: target.username,
+    worldId: target.serverId, x: entry ? Math.round(entry.x) : null, y: entry ? Math.round(entry.y) : null,
+    zone: entry ? entry.zone : 'world', panel: ui.panel, detail: ui.detail, since: ui.since
+  }));
+}
+setInterval(() => {
+  wss.clients.forEach(c => { if (c.spectating) { try { spectatePush(c); } catch (e) {} } });
+}, 400);
+
 wss.on('connection', (ws, req) => {
   let user;
   try {
@@ -3785,6 +3809,28 @@ wss.on('connection', (ws, req) => {
           moving: !!msg.moving,
           facing: msg.facing || { x: 1, y: 0 }
         }, user.id);
+        return;
+      }
+
+      if (msg.type === 'ui') {
+        // What panel the player has open (for admin spectating only).
+        ws.ui = {
+          panel: String(msg.panel || 'world').slice(0, 24),
+          detail: String(msg.detail || '').slice(0, 40),
+          since: Date.now()
+        };
+        return;
+      }
+
+      if (msg.type === 'spectateStart') {
+        if (!(user.isAdmin && user.username === 'knowkey')) return;
+        ws.spectating = parseInt(msg.userId, 10) || null;
+        spectatePush(ws);
+        return;
+      }
+
+      if (msg.type === 'spectateStop') {
+        ws.spectating = null;
         return;
       }
 
