@@ -381,6 +381,178 @@ function pageCustomize() {
   });
 }
 
+/* ---------------- ADMIN ---------------- */
+function pageAdmin() {
+  wrap.innerHTML = head('ADMIN', 'Server management') + '<div class="card"><div class="spinner">Loading...</div></div>';
+  api('/me').then(function (r) {
+    if (!r.user || !r.user.isAdmin) {
+      wrap.querySelector('.card').innerHTML = '<div class="empty-note">You are not an admin.</div>';
+      return;
+    }
+    var html = '<h3>Announcement</h3><div class="inline-form"><input id="announceText" maxlength="240" placeholder="Global message"><button class="btn" id="announceBtn" type="button">Send</button></div>';
+    html += '<h3 class="sect">Ban / Unban</h3><div class="inline-form"><input id="banUsername" placeholder="Username"><input id="banMinutes" type="number" placeholder="Minutes (default 1440)" style="width:160px"><label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#c3c8e6"><input type="checkbox" id="banPermanent"> Permanent</label><button class="btn" id="banBtn" type="button">Toggle Ban</button></div>';
+    html += '<h3 class="sect">Mute / Unmute</h3><div class="inline-form"><input id="muteUsername" placeholder="Username"><input id="muteMinutes" type="number" placeholder="Minutes (default 10)" style="width:160px"><label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#c3c8e6"><input type="checkbox" id="mutePermanent"> Permanent</label><button class="btn" id="muteBtn" type="button">Toggle Mute</button></div>';
+    html += '<h3 class="sect">Kick</h3><div class="inline-form"><input id="kickUsername" placeholder="Username"><button class="btn" id="kickBtn" type="button">Kick</button></div>';
+    html += '<h3 class="sect">Set Money</h3><div class="inline-form"><input id="moneyUsername" placeholder="Username"><input id="moneyAmount" type="number" placeholder="Amount (+/-)" style="width:160px"><button class="btn" id="moneyBtn" type="button">Set</button></div>';
+    html += '<h3 class="sect">Set Level</h3><div class="inline-form"><input id="levelUsername" placeholder="Username"><input id="levelAmount" type="number" placeholder="Level (1-100)" style="width:160px"><button class="btn" id="levelBtn" type="button">Set</button></div>';
+    html += '<h3 class="sect">Clear Items</h3><div class="inline-form"><input id="clearUsername" placeholder="Username"><button class="btn" id="clearBtn" type="button">Clear All</button></div>';
+    html += '<h3 class="sect">Reset Progress</h3><div class="inline-form"><input id="resetUsername" placeholder="Username"><button class="btn ghost" id="resetBtn" type="button">Full Reset</button></div>';
+    html += '<h3 class="sect">Give Item</h3><div class="inline-form"><input id="giveUsername" placeholder="Username"><input id="giveItem" placeholder="Item name"><input id="giveQty" type="number" placeholder="Qty" value="1" style="width:80px"><input id="giveMut" placeholder="Mutation (optional)" style="width:120px"><button class="btn green" id="giveBtn" type="button">Give</button></div>';
+    html += '<h3 class="sect">Remove Item</h3><div class="inline-form"><input id="removeUsername" placeholder="Username"><input id="removeItem" placeholder="Item name"><input id="removeQty" type="number" placeholder="Qty" value="1" style="width:80px"><button class="btn" id="removeBtn" type="button">Remove</button></div>';
+    html += '<h3 class="sect">Remove Mutation</h3><div class="inline-form"><input id="remMutUsername" placeholder="Username"><input id="remMutItem" placeholder="Item name"><input id="remMutName" placeholder="Mutation"><input id="remMutQty" type="number" placeholder="Qty" value="1" style="width:80px"><button class="btn" id="remMutBtn" type="button">Remove</button></div>';
+    html += '<h3 class="sect">Give All</h3><div class="inline-form"><input id="giveAllItem" placeholder="Item name"><input id="giveAllQty" type="number" placeholder="Qty" value="1" style="width:80px"><input id="giveAllMut" placeholder="Mutation (optional)" style="width:120px"><select id="giveAllScope" style="padding:11px 14px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);color:#fff;outline:none"><option value="all">All Players</option><option value="online">Online Only</option></select><button class="btn green" id="giveAllBtn" type="button">Give</button></div>';
+    html += '<h3 class="sect">Guarantee Generate</h3><div class="inline-form"><input id="guaranteeUsername" placeholder="Username"><select id="guaranteeRarity" style="padding:11px 14px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);color:#fff;outline:none"><option value="common">Common</option><option value="uncommon">Uncommon</option><option value="rare">Rare</option><option value="epic">Epic</option><option value="legendary">Legendary</option><option value="mythic">Mythic</option><option value="divine">Divine</option><option value="celestial">Celestial</option><option value="eternal">Eternal</option><option value="omniversal">Omniversal</option></select><button class="btn green" id="guaranteeBtn" type="button">Set</button></div>';
+    html += '<h3 class="sect">Server Restart</h3><div class="inline-form"><button class="btn ghost" id="restartBtn" type="button">Restart Server</button></div>';
+    wrap.querySelector('.card').innerHTML = html;
+
+    // Announcement
+    wrap.querySelector('#announceBtn').addEventListener('click', function () {
+      var text = (wrap.querySelector('#announceText').value || '').trim();
+      if (!text) return toast('Message required');
+      api('/admin/announce', { method: 'POST', body: JSON.stringify({ text: text }) })
+        .then(function () { toast('ANNOUNCEMENT SENT'); wrap.querySelector('#announceText').value = ''; })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Ban
+    wrap.querySelector('#banBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#banUsername').value || '').trim();
+      var minutes = parseInt(wrap.querySelector('#banMinutes').value, 10) || 1440;
+      var permanent = wrap.querySelector('#banPermanent').checked;
+      if (!username) return toast('Username required');
+      api('/admin/ban', { method: 'POST', body: JSON.stringify({ username: username, minutes: minutes, permanent: permanent }) })
+        .then(function (r) { toast(r.banned ? 'BANNED' : 'UNBANNED'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Mute
+    wrap.querySelector('#muteBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#muteUsername').value || '').trim();
+      var minutes = parseInt(wrap.querySelector('#muteMinutes').value, 10) || 10;
+      var permanent = wrap.querySelector('#mutePermanent').checked;
+      if (!username) return toast('Username required');
+      api('/admin/mute', { method: 'POST', body: JSON.stringify({ username: username, minutes: minutes, permanent: permanent }) })
+        .then(function (r) { toast(r.muted ? 'MUTED' : 'UNMUTED'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Kick
+    wrap.querySelector('#kickBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#kickUsername').value || '').trim();
+      if (!username) return toast('Username required');
+      api('/admin/kick', { method: 'POST', body: JSON.stringify({ username: username }) })
+        .then(function () { toast('KICKED'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Set Money
+    wrap.querySelector('#moneyBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#moneyUsername').value || '').trim();
+      var amount = parseInt(wrap.querySelector('#moneyAmount').value, 10) || 0;
+      if (!username) return toast('Username required');
+      api('/admin/set-money', { method: 'POST', body: JSON.stringify({ username: username, amount: amount }) })
+        .then(function () { toast('MONEY SET'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Set Level
+    wrap.querySelector('#levelBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#levelUsername').value || '').trim();
+      var level = parseInt(wrap.querySelector('#levelAmount').value, 10) || 1;
+      if (!username) return toast('Username required');
+      api('/admin/set-level', { method: 'POST', body: JSON.stringify({ username: username, level: level }) })
+        .then(function () { toast('LEVEL SET'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Clear Items
+    wrap.querySelector('#clearBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#clearUsername').value || '').trim();
+      if (!username) return toast('Username required');
+      api('/admin/clear-items', { method: 'POST', body: JSON.stringify({ username: username }) })
+        .then(function () { toast('ITEMS CLEARED'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Reset Progress
+    wrap.querySelector('#resetBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#resetUsername').value || '').trim();
+      if (!username) return toast('Username required');
+      if (!confirm('Are you sure you want to fully reset this player?')) return;
+      api('/admin/reset-progress', { method: 'POST', body: JSON.stringify({ username: username }) })
+        .then(function () { toast('PROGRESS RESET'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Give Item
+    wrap.querySelector('#giveBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#giveUsername').value || '').trim();
+      var item = (wrap.querySelector('#giveItem').value || '').trim();
+      var qty = parseInt(wrap.querySelector('#giveQty').value, 10) || 1;
+      var mut = (wrap.querySelector('#giveMut').value || '').trim() || null;
+      if (!username || !item) return toast('Username and item required');
+      api('/admin/give-item', { method: 'POST', body: JSON.stringify({ username: username, item: item, quantity: qty, mutation: mut }) })
+        .then(function () { toast('ITEM GIVEN'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Remove Item
+    wrap.querySelector('#removeBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#removeUsername').value || '').trim();
+      var item = (wrap.querySelector('#removeItem').value || '').trim();
+      var qty = parseInt(wrap.querySelector('#removeQty').value, 10) || 1;
+      if (!username || !item) return toast('Username and item required');
+      api('/admin/remove-item', { method: 'POST', body: JSON.stringify({ username: username, item: item, quantity: qty }) })
+        .then(function () { toast('ITEM REMOVED'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Remove Mutation
+    wrap.querySelector('#remMutBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#remMutUsername').value || '').trim();
+      var item = (wrap.querySelector('#remMutItem').value || '').trim();
+      var mut = (wrap.querySelector('#remMutName').value || '').trim();
+      var qty = parseInt(wrap.querySelector('#remMutQty').value, 10) || 1;
+      if (!username || !item || !mut) return toast('Username, item, and mutation required');
+      api('/admin/remove-mutation', { method: 'POST', body: JSON.stringify({ username: username, item: item, mutation: mut, quantity: qty }) })
+        .then(function () { toast('MUTATION REMOVED'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Give All
+    wrap.querySelector('#giveAllBtn').addEventListener('click', function () {
+      var item = (wrap.querySelector('#giveAllItem').value || '').trim();
+      var qty = parseInt(wrap.querySelector('#giveAllQty').value, 10) || 1;
+      var mut = (wrap.querySelector('#giveAllMut').value || '').trim() || null;
+      var scope = wrap.querySelector('#giveAllScope').value;
+      if (!item) return toast('Item required');
+      api('/admin/give-all', { method: 'POST', body: JSON.stringify({ item: item, quantity: qty, mutation: mut, scope: scope }) })
+        .then(function (r) { toast('GIVEN TO ' + r.updated + ' PLAYERS'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Guarantee Generate
+    wrap.querySelector('#guaranteeBtn').addEventListener('click', function () {
+      var username = (wrap.querySelector('#guaranteeUsername').value || '').trim();
+      var rarity = wrap.querySelector('#guaranteeRarity').value;
+      if (!username) return toast('Username required');
+      api('/admin/guarantee-generate', { method: 'POST', body: JSON.stringify({ username: username, rarity: rarity }) })
+        .then(function () { toast('GUARANTEE SET'); })
+        .catch(function (e) { toast(e.message); });
+    });
+
+    // Restart
+    wrap.querySelector('#restartBtn').addEventListener('click', function () {
+      if (!confirm('Are you sure you want to restart the server?')) return;
+      api('/admin/restart', { method: 'POST' })
+        .then(function () { toast('RESTARTING...'); })
+        .catch(function (e) { toast(e.message); });
+    });
+  }).catch(function (e) {
+    wrap.querySelector('.card').innerHTML = '<div class="empty-note">' + esc(e.message) + '</div>';
+  });
+}
+
 /* ---------------- EVENT ---------------- */
 var EVENT_ITEMS = {
   rush: [
@@ -450,6 +622,7 @@ else if (path === '/friends') pageFriends();
 else if (path === '/settings') pageSettings();
 else if (path === '/customize') pageCustomize();
 else if (path === '/event') pageEvent();
+else if (path === '/admin') pageAdmin();
 else { window.location.href = '/'; }
 </script>
 </body>
