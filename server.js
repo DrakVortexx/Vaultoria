@@ -1330,9 +1330,27 @@ app.post('/api/breach', dbReady, auth, async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Target is not in your world' });
     }
+    // Check if attacker is in a warzone duel
+    const atkInWarzone = [...warzoneMatches.values()].some(m =>
+      (m.state === 'lobby' || m.state === 'fighting') &&
+      (m.a.userId === req.user.id || m.b.userId === req.user.id)
+    );
+    if (atkInWarzone) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'You are in a Warzone duel \u2014 cannot breach while dueling' });
+    }
     if (!socketOfUserGlobal(targetId)) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Target is not online' });
+    }
+    // Check if target is in a warzone duel
+    const inWarzone = [...warzoneMatches.values()].some(m =>
+      (m.state === 'lobby' || m.state === 'fighting') &&
+      (m.a.userId === targetId || m.b.userId === targetId)
+    );
+    if (inWarzone) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Target is in a Warzone duel \u2014 your Breach is not consumed' });
     }
     const vic = await stateForUpdate(client, targetId);
     if (vic.shield_until && new Date(vic.shield_until).getTime() > now) {
