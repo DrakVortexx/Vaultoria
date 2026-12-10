@@ -511,17 +511,13 @@ async function initDb() {
   try { await purgeLegacyItems(); } catch (e) { console.error('[purge]', e.message); }
   try { await recoverWarzoneMatches(); } catch (e) { console.error('[warzone recovery]', e.message); }
 
-  // World IDs persist, but names are server-side only. Clear old seat records.
+  // Worlds are no longer loaded from database on startup.
+  // They are only created when players click play/join.
+  // Clear any old seat records from previous sessions.
   try {
-    const { rows } = await pool.query('SELECT id FROM worlds ORDER BY id');
-    for (const r of rows) {
-      worlds.set(r.id, { id: r.id, name: 'World ' + r.id, members: new Map() });
-      if (r.id >= nextWorldId) nextWorldId = r.id + 1;
-    }
     await pool.query('DELETE FROM world_members');
-  } catch (e) { console.error('[worlds load]', e.message); }
+  } catch (e) { console.error('[world_members cleanup]', e.message); }
 
-  if (!worlds.size) createWorld('The Grand Bazaar');
   console.log('[vaultoria] database ready');
 }
 
@@ -3391,7 +3387,8 @@ app.post('/api/admin/guarantee-generate', dbReady, auth, isAdmin, async (req, re
 
 // Kick every connected client and force a page reload. In-memory state
 // (worlds, presence, boss) is recreated fresh on the next connections.
-app.post('/api/admin/restart', dbReady, auth, isAdmin, (req, res) => {
+// Also clears the worlds table so worlds are only recreated when players click play.
+app.post('/api/admin/restart', dbReady, auth, isAdmin, async (req, res) => {
   res.json({ ok: true });
   const data = JSON.stringify({ type: 'restart', reason: 'Game restarted by the admin' });
   for (const c of wss.clients) {
@@ -3400,6 +3397,17 @@ app.post('/api/admin/restart', dbReady, auth, isAdmin, (req, res) => {
   setTimeout(() => {
     for (const c of wss.clients) { try { c.close(4009, 'server restart'); } catch (e) {} }
   }, 400);
+
+  // Clear the worlds table and reset in-memory worlds
+  try {
+    await pool.query('DELETE FROM worlds');
+    await pool.query('DELETE FROM world_members');
+    worlds.clear();
+    nextWorldId = 1;
+    console.log('[vaultoria] worlds table cleared on restart');
+  } catch (e) {
+    console.error('[vaultoria] error clearing worlds table:', e.message);
+  }
 });
 
 app.post('/api/admin/warzone/refund/:id', dbReady, auth, isAdmin, async (req, res) => {
