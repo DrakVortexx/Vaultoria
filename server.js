@@ -871,9 +871,24 @@ app.post('/api/generate', dbReady, auth, rateLimit('generate', 10, 60000), async
     }
     const level = Number(st.level || 1);
     const currentEvent = activeEvent();
-    const ri = currentEvent && Math.random() < currentEvent.dropChance
-      ? currentEvent.rarityIndex
-      : luck.pickRarityIndex(level);
+    let ri;
+    // Check for guaranteed rarity (admin feature)
+    if (st.guarantee_rarity) {
+      const guaranteedIndex = RARITIES.findIndex(r => r.key === st.guarantee_rarity);
+      if (guaranteedIndex >= 0) {
+        ri = guaranteedIndex;
+        // Clear the guarantee after use
+        await client.query('UPDATE player_state SET guarantee_rarity = NULL WHERE user_id = $1', [req.user.id]);
+      } else {
+        ri = currentEvent && Math.random() < currentEvent.dropChance
+          ? currentEvent.rarityIndex
+          : luck.pickRarityIndex(level);
+      }
+    } else {
+      ri = currentEvent && Math.random() < currentEvent.dropChance
+        ? currentEvent.rarityIndex
+        : luck.pickRarityIndex(level);
+    }
     const itemPool = ITEMS_BY_RARITY[RARITIES[ri].key];
     const item = itemPool[Math.floor(Math.random() * itemPool.length)];
     const mut = rollMutation(!!(currentEvent && currentEvent.rushMutation));
@@ -906,6 +921,16 @@ app.post('/api/generate', dbReady, auth, rateLimit('generate', 10, 60000), async
 
     maybeBossBroadcast(bossRes.summary);
     if (bossRes.defeated) broadcastAll({ type: 'bossDefeated', boss: bossRes.defeated });
+
+    // Omniversal pull - broadcast special animation
+    if (RARITIES[ri].key === 'omniversal') {
+      broadcastAll({
+        type: 'omniversalPull',
+        username: req.user.username,
+        item: item,
+        mutation: mut ? mut.id : null
+      });
+    }
 
     res.json({
       ok: true, item, rarity: RARITIES[ri].key, mutation: mut ? mut.id : null,
@@ -1391,7 +1416,7 @@ function tradeRole(s, userId) {
   return null;
 }
 
-app.get('/api/online', dbReady, auth, (req, res) => {
+app.get('/api/online', dbReady, (req, res) => {
   const seen = new Map();
   for (const c of wss.clients) {
     if (c.readyState !== 1 || !c.userId) continue;
@@ -2369,22 +2394,7 @@ app.get('/api/warzone', dbReady, auth, async (req, res) => {
   }
 });
 
-app.post('/api/admin/warzone/refund/:id', dbReady, auth, isAdmin, async (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  const live = [...warzoneMatches.values()].find(m => m.id === id || m.dbId === id);
-  try {
-    if (live) {
-      if (live.state === 'lobby') wzCancelLobby(live, 'Refunded by admin');
-      else await wzSettle(live, null, 'cancelled', { reason: 'Refunded by admin' }, 'refunded');
-    } else {
-      await wzRefundDbRow(id);
-    }
-    res.json({ ok: true });
-  } catch (e) {
-    console.error('[warzone admin refund]', e.message);
-    res.status(500).json({ error: 'Could not refund match' });
-  }
-});
+
 
 setInterval(() => {
   const now = Date.now();
@@ -2408,10 +2418,43 @@ app.get('/api/servers', dbReady, auth, (req, res) => {
   res.json({ servers: [...worlds.values()].map(worldPublic) });
 });
 
-app.post('/api/servers', dbReady, auth, (req, res) => {
+app.post('/api/servers', dbReady, auth, isAdmin, (req, res) => {
   const name = String((req.body && req.body.name) || 'My Server').trim().slice(0, 40) || 'My Server';
   const w = createWorld(name);
   res.json({ server: worldPublic(w) });
+});
+
+// Auto-join: finds an available server or creates one if all are full
+app.post('/api/servers/join', dbReady, auth, async (req, res) => {
+  // Remove user from any existing world first
+  removeFromWorld(req.user.id);
+
+  // Find a server with free space
+  for (const w of worlds.values()) {
+    const slot = freeSlot(w);
+    if (slot >= 0) {
+      w.members.set(req.user.id, slot);
+      persistWorldMember(w.id, req.user.id, slot);
+      try {
+        await pool.query('UPDATE player_state SET shield_until = NULL, updated_at = NOW() WHERE user_id = $1', [req.user.id]);
+      } catch (e) {
+        console.error('[join shield clear]', e.message);
+      }
+      return res.json({ ok: true, slot, serverId: w.id });
+    }
+  }
+
+  // All servers are full, create a new one
+  const newW = createWorld('World ' + nextWorldId);
+  const newSlot = freeSlot(newW);
+  newW.members.set(req.user.id, newSlot);
+  persistWorldMember(newW.id, req.user.id, newSlot);
+  try {
+    await pool.query('UPDATE player_state SET shield_until = NULL, updated_at = NOW() WHERE user_id = $1', [req.user.id]);
+  } catch (e) {
+    console.error('[join shield clear]', e.message);
+  }
+  res.json({ ok: true, slot: newSlot, serverId: newW.id });
 });
 
 app.post('/api/servers/:id/join', dbReady, auth, async (req, res) => {
@@ -2421,7 +2464,24 @@ app.post('/api/servers/:id/join', dbReady, auth, async (req, res) => {
   let slot = w.members.get(req.user.id);
   if (slot == null) {
     slot = freeSlot(w);
-    if (slot < 0) return res.status(409).json({ error: 'That world is full (8/8)' });
+    if (slot < 0) {
+      // Server is full - auto-create a new one only if this was the last server
+      const allFull = [...worlds.values()].every(world => freeSlot(world) < 0);
+      if (!allFull) {
+        return res.status(409).json({ error: 'That world is full (8/8)' });
+      }
+      // All servers are full, create a new one
+      const newW = createWorld('World ' + nextWorldId);
+      const newSlot = freeSlot(newW);
+      newW.members.set(req.user.id, newSlot);
+      persistWorldMember(newW.id, req.user.id, newSlot);
+      try {
+        await pool.query('UPDATE player_state SET shield_until = NULL, updated_at = NOW() WHERE user_id = $1', [req.user.id]);
+      } catch (e) {
+        console.error('[join shield clear]', e.message);
+      }
+      return res.json({ ok: true, slot: newSlot, serverId: newW.id });
+    }
     w.members.set(req.user.id, slot);
     persistWorldMember(sid, req.user.id, slot);
   }
@@ -2731,29 +2791,12 @@ app.delete('/api/friends/:id', dbReady, auth, async (req, res) => {
 /* ---------------------------------------------------------------
  * Admin (restricted to username 'knowkey')
  * ------------------------------------------------------------- */
-app.get('/api/admin/users', dbReady, auth, isAdmin, async (req, res) => {
-  try {
-    const { rows } = await pool.query(
-      `SELECT u.id, u.username, u.is_admin, u.banned_until, u.muted_until, ps.money, ps.level, ps.tutorial_done, ps.updated_at
-         FROM users u
-         LEFT JOIN player_state ps ON ps.user_id = u.id
-        ORDER BY u.id ASC
-        LIMIT 200`
-    );
-    const online = new Set();
-    wss.clients.forEach(c => { if (c.userId && c.readyState === 1) online.add(c.userId); });
-    res.json({ users: rows.map(r => ({
-      id: r.id, username: r.username, isAdmin: !!r.is_admin,
-      money: Number(r.money || 0), level: Number(r.level || 1),
-      tutorialDone: !!r.tutorial_done, updatedAt: r.updated_at,
-      bannedUntil: r.banned_until ? new Date(r.banned_until).getTime() : 0,
-      mutedUntil: r.muted_until ? new Date(r.muted_until).getTime() : 0,
-      online: online.has(r.id)
-    })) });
-  } catch (e) {
-    console.error('[admin users]', e.message);
-    res.status(500).json({ error: 'Could not load users' });
-  }
+// Send a global announcement to every connected player's screen.
+app.post('/api/admin/announce', dbReady, auth, isAdmin, (req, res) => {
+  const text = String((req.body && req.body.text) || '').trim().slice(0, 240);
+  if (!text) return res.status(400).json({ error: 'Message required' });
+  broadcastAll({ type: 'announce', text: filterBad(text) });
+  res.json({ ok: true });
 });
 
 app.post('/api/admin/set-money', dbReady, auth, isAdmin, async (req, res) => {
@@ -2997,8 +3040,10 @@ app.post('/api/admin/give-all', dbReady, auth, isAdmin, async (req, res) => {
   try {
     await client.query('BEGIN');
     const { rows } = await client.query('SELECT user_id, counts FROM player_state');
+    const onlineIds = new Set();
+    wss.clients.forEach(c => { if (c.userId && c.readyState === 1) onlineIds.add(c.userId); });
     const targets = scope === 'online'
-      ? rows.filter(row => onlineUserIds().has(row.user_id))
+      ? rows.filter(row => onlineIds.has(row.user_id))
       : rows;
     let updated = 0;
     for (const row of targets) {
@@ -3069,12 +3114,27 @@ app.post('/api/admin/mute', dbReady, auth, isAdmin, async (req, res) => {
   res.json({ ok: true, muted: !active, until, permanent: !active && permanent });
 });
 
-// Send a global announcement to every connected player's screen.
-app.post('/api/admin/announce', dbReady, auth, isAdmin, (req, res) => {
-  const text = String((req.body && req.body.text) || '').trim().slice(0, 240);
-  if (!text) return res.status(400).json({ error: 'Message required' });
-  broadcastAll({ type: 'announce', text: filterBad(text) });
-  res.json({ ok: true });
+// Guarantee next generate - sets a flag so the user's next generate is guaranteed to be a specific rarity
+app.post('/api/admin/guarantee-generate', dbReady, auth, isAdmin, async (req, res) => {
+  const username = String((req.body && req.body.username) || '').trim();
+  const rarity = String((req.body && req.body.rarity) || '').trim().toLowerCase();
+  if (!username) return res.status(400).json({ error: 'Username required' });
+  if (!rarity) return res.status(400).json({ error: 'Rarity required' });
+  const validRarities = RARITIES.map(r => r.key);
+  if (!validRarities.includes(rarity)) return res.status(400).json({ error: 'Invalid rarity' });
+  const client = await pool.connect();
+  try {
+    const u = await client.query('SELECT id FROM users WHERE lower(username) = lower($1)', [username]);
+    if (!u.rowCount) { client.release(); return res.status(404).json({ error: 'User not found' }); }
+    const id = u.rows[0].id;
+    await client.query('UPDATE player_state SET guarantee_rarity = $2, updated_at = NOW() WHERE user_id = $1', [id, rarity]);
+    client.release();
+    res.json({ ok: true, rarity });
+  } catch (e) {
+    client.release();
+    console.error('[admin guarantee-generate]', e.message);
+    res.status(500).json({ error: 'Could not set guarantee' });
+  }
 });
 
 // Kick every connected client and force a page reload. In-memory state
@@ -3088,6 +3148,23 @@ app.post('/api/admin/restart', dbReady, auth, isAdmin, (req, res) => {
   setTimeout(() => {
     for (const c of wss.clients) { try { c.close(4009, 'server restart'); } catch (e) {} }
   }, 400);
+});
+
+app.post('/api/admin/warzone/refund/:id', dbReady, auth, isAdmin, async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const live = [...warzoneMatches.values()].find(m => m.id === id || m.dbId === id);
+  try {
+    if (live) {
+      if (live.state === 'lobby') wzCancelLobby(live, 'Refunded by admin');
+      else await wzSettle(live, null, 'cancelled', { reason: 'Refunded by admin' }, 'refunded');
+    } else {
+      await wzRefundDbRow(id);
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[warzone admin refund]', e.message);
+    res.status(500).json({ error: 'Could not refund match' });
+  }
 });
 app.get('/api/leaderboard', dbReady, auth, async (req, res) => {
   try {
@@ -3297,13 +3374,6 @@ function notifyUser(uid, obj) {
   wss.clients.forEach(c => {
     if (c.userId === uid && c.readyState === 1) { try { c.send(data); } catch (e) {} }
   });
-}
-
-// Ids of users with at least one live socket.
-function onlineUserIds() {
-  const ids = new Set();
-  wss.clients.forEach(c => { if (c.userId && c.readyState === 1) ids.add(c.userId); });
-  return ids;
 }
 
 // Throttle live boss HP updates so a busy server doesn't flood clients.

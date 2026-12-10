@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS player_state (
   custom_color  TEXT        NOT NULL DEFAULT '47',
   custom_trail  TEXT        NOT NULL DEFAULT 'none',
   custom_glow   TEXT        NOT NULL DEFAULT 'none',
+  guarantee_rarity TEXT,
   updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -159,6 +160,7 @@ ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS last_offline  TIMESTAMPTZ;
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS custom_color  TEXT        NOT NULL DEFAULT '47';
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS custom_trail  TEXT        NOT NULL DEFAULT 'none';
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS custom_glow   TEXT        NOT NULL DEFAULT 'none';
+ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS guarantee_rarity TEXT;
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS wz_wins       INTEGER     NOT NULL DEFAULT 0;
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS wz_losses     INTEGER     NOT NULL DEFAULT 0;
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS wz_money_won  BIGINT      NOT NULL DEFAULT 0;
