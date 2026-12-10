@@ -2684,9 +2684,9 @@ app.post('/api/servers/join', dbReady, auth, async (req, res) => {
       w.members.set(req.user.id, slot);
       persistWorldMember(w.id, req.user.id, slot);
       try {
-        await pool.query('UPDATE player_state SET shield_until = NULL, updated_at = NOW() WHERE user_id = $1', [req.user.id]);
+        await pool.query('UPDATE player_state SET shield_until = NOW() + INTERVAL \'110 seconds\', updated_at = NOW() WHERE user_id = $1', [req.user.id]);
       } catch (e) {
-        console.error('[join shield clear]', e.message);
+        console.error('[join shield set]', e.message);
       }
       return res.json({ ok: true, slot, serverId: w.id });
     }
@@ -2698,9 +2698,9 @@ app.post('/api/servers/join', dbReady, auth, async (req, res) => {
   newW.members.set(req.user.id, newSlot);
   persistWorldMember(newW.id, req.user.id, newSlot);
   try {
-    await pool.query('UPDATE player_state SET shield_until = NULL, updated_at = NOW() WHERE user_id = $1', [req.user.id]);
+    await pool.query('UPDATE player_state SET shield_until = NOW() + INTERVAL \'110 seconds\', updated_at = NOW() WHERE user_id = $1', [req.user.id]);
   } catch (e) {
-    console.error('[join shield clear]', e.message);
+    console.error('[join shield set]', e.message);
   }
   res.json({ ok: true, slot: newSlot, serverId: newW.id });
 });
@@ -2724,20 +2724,20 @@ app.post('/api/servers/:id/join', dbReady, auth, async (req, res) => {
       newW.members.set(req.user.id, newSlot);
       persistWorldMember(newW.id, req.user.id, newSlot);
       try {
-        await pool.query('UPDATE player_state SET shield_until = NULL, updated_at = NOW() WHERE user_id = $1', [req.user.id]);
+        await pool.query('UPDATE player_state SET shield_until = NOW() + INTERVAL \'110 seconds\', updated_at = NOW() WHERE user_id = $1', [req.user.id]);
       } catch (e) {
-        console.error('[join shield clear]', e.message);
+        console.error('[join shield set]', e.message);
       }
       return res.json({ ok: true, slot: newSlot, serverId: newW.id });
     }
     w.members.set(req.user.id, slot);
     persistWorldMember(sid, req.user.id, slot);
   }
-  // Clear shield when joining/rejoining a server
+  // Set shield to 1:50 when joining/rejoining a server
   try {
-    await pool.query('UPDATE player_state SET shield_until = NULL, updated_at = NOW() WHERE user_id = $1', [req.user.id]);
+    await pool.query('UPDATE player_state SET shield_until = NOW() + INTERVAL \'110 seconds\', updated_at = NOW() WHERE user_id = $1', [req.user.id]);
   } catch (e) {
-    console.error('[join shield clear]', e.message);
+    console.error('[join shield set]', e.message);
   }
   res.json({ ok: true, slot });
 });
