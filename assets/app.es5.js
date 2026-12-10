@@ -1496,7 +1496,7 @@ function connectWS() {
     } catch (e) {
       return;
     }
-    if (msg.type === 'members') onMembers(msg.members);else if (msg.type === 'move') onRemoteMove(msg);else if (msg.type === 'say') addChat('chat', msg.name, msg.text);else if (msg.type === 'warzoneMatched') onWarzoneMatched(msg);else if (msg.type === 'warzoneChallenge') onWarzoneChallenge(msg);else if (msg.type === 'warzoneChallengeDeclined') onWarzoneChallengeDeclined(msg);else if (msg.type === 'warzoneLobby') onWarzoneLobby(msg);else if (msg.type === 'warzoneStart' || msg.type === 'warzoneResume') onWarzoneStart(msg);else if (msg.type === 'warzoneState') onWarzoneState(msg);else if (msg.type === 'warzoneResult') onWarzoneResult(msg);else if (msg.type === 'warzoneCancelled') onWarzoneCancelled(msg);else if (msg.type === 'warzoneOpponentDisconnected') onWarzoneDisconnected(msg);else if (msg.type === 'warzoneOpponentReconnected') onWarzoneReconnected(msg);else if (msg.type === 'boss') onBoss(msg.boss);else if (msg.type === 'bossDefeated') onBossDefeated(msg.boss);else if (msg.type === 'breached') onBreached(msg);else if (msg.type === 'tradeRequest') onTradeRequest(msg);else if (msg.type === 'tradeOpened') onTradeOpened(msg);else if (msg.type === 'tradeDone') onTradeDone(msg);else if (msg.type === 'tradeCancelled') onTradeCancelled(msg);else if (msg.type === 'tradeDeclined') onTradeDeclined(msg);else if (msg.type === 'tradeUpdate') pollTrade();else if (msg.type === 'electric' || msg.type === 'electricNotice') onElectricMsg(msg);else if (msg.type === 'wheel') onWheelMsg(msg);else if (msg.type === 'restart') onRestart();else if (msg.type === 'reload') location.reload();else if (msg.type === 'announce') announce(msg.text);else if (msg.type === 'adminGift') {
+    if (msg.type === 'members') onMembers(msg.members);else if (msg.type === 'move') onRemoteMove(msg);else if (msg.type === 'say') addChat('chat', msg.name, msg.text);else if (msg.type === 'warzoneMatched') onWarzoneMatched(msg);else if (msg.type === 'warzoneChallenge') onWarzoneChallenge(msg);else if (msg.type === 'warzoneChallengeDeclined') onWarzoneChallengeDeclined(msg);else if (msg.type === 'warzoneLobby') onWarzoneLobby(msg);else if (msg.type === 'warzoneStart' || msg.type === 'warzoneResume') onWarzoneStart(msg);else if (msg.type === 'warzoneState') onWarzoneState(msg);else if (msg.type === 'warzoneResult') onWarzoneResult(msg);else if (msg.type === 'warzoneCancelled') onWarzoneCancelled(msg);else if (msg.type === 'warzoneOpponentDisconnected') onWarzoneDisconnected(msg);else if (msg.type === 'warzoneOpponentReconnected') onWarzoneReconnected(msg);else if (msg.type === 'boss') onBoss(msg.boss);else if (msg.type === 'bossDefeated') onBossDefeated(msg.boss);else if (msg.type === 'breached') onBreached(msg);else if (msg.type === 'tradeRequest') onTradeRequest(msg);else if (msg.type === 'tradeOpened') onTradeOpened(msg);else if (msg.type === 'tradeDone') onTradeDone(msg);else if (msg.type === 'tradeCancelled') onTradeCancelled(msg);else if (msg.type === 'tradeDeclined') onTradeDeclined(msg);else if (msg.type === 'tradeUpdate') pollTrade();else if (msg.type === 'electric' || msg.type === 'electricNotice') onElectricMsg(msg);else if (msg.type === 'wheel') onWheelMsg(msg);else if (msg.type === 'restart') onRestart();else if (msg.type === 'spectate') onSpectate(msg);else if (msg.type === 'reload') location.reload();else if (msg.type === 'announce') announce(msg.text);else if (msg.type === 'adminGift') {
       toast('GIFT', msg.text || 'An admin gave you an item', null, '#4fd1ff');
       if (state) refreshState().catch(function () {});
     } else if (msg.type === 'sayDenied') {
@@ -6500,6 +6500,120 @@ function _openBossModal() {
   return _openBossModal.apply(this, arguments);
 }
 $('adminBtn').addEventListener('click', openAdminModal);
+var PANEL_NAMES = {
+  vaultModal: 'Vault',
+  bazaarModal: 'Bazaar',
+  marketModal: 'Market',
+  leaderModal: 'Leaderboard',
+  wheelModal: 'Electric Wheel',
+  bossModal: 'World Boss',
+  tradeModal: 'Trade',
+  warzoneModal: 'Warzone menu',
+  adminModal: 'Admin Panel'
+};
+function currentUi() {
+  if (typeof inArena !== 'undefined' && inArena) return {
+    panel: 'Warzone arena',
+    detail: ''
+  };
+  for (var id in PANEL_NAMES) {
+    var el = $(id);
+    if (el && !el.classList.contains('hidden')) {
+      var detail = '';
+      var tab = el.querySelector('.tab.active');
+      if (tab) detail = tab.textContent.trim();
+      return {
+        panel: PANEL_NAMES[id],
+        detail: detail
+      };
+    }
+  }
+  return {
+    panel: 'World',
+    detail: ''
+  };
+}
+var lastUiKey = '';
+setInterval(function () {
+  if (!inGame || !ws) return;
+  var u = currentUi();
+  var key = u.panel + '|' + u.detail;
+  if (key === lastUiKey) return;
+  lastUiKey = key;
+  wsSend({
+    type: 'ui',
+    panel: u.panel,
+    detail: u.detail
+  });
+}, 300);
+var spectateId = null,
+  spectateLog = [];
+function spectateBar() {
+  var bar = $('spectateBar');
+  if (bar) return bar;
+  bar = document.createElement('div');
+  bar.id = 'spectateBar';
+  bar.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;background:rgba(10,12,24,.94);' + 'border:1px solid #4fd1ff;border-radius:12px;padding:10px 14px;color:#e8f4ff;font:13px/1.4 system-ui,sans-serif;min-width:280px;max-width:92vw;display:none';
+  document.body.appendChild(bar);
+  return bar;
+}
+function startSpectate(userId, name) {
+  if (!ws) return toast('OOPS', 'Join a world first so you have a live connection.', null, '#ff6b8a');
+  spectateId = userId;
+  spectateLog = [];
+  wsSend({
+    type: 'spectateStart',
+    userId: userId
+  });
+  closeAllModals();
+  toast('ADMIN', 'Watching ' + name, null, '#4fd1ff');
+}
+function stopSpectate() {
+  spectateId = null;
+  spectateLog = [];
+  wsSend({
+    type: 'spectateStop'
+  });
+  spectateBar().style.display = 'none';
+}
+function onSpectate(m) {
+  if (!spectateId) return;
+  var bar = spectateBar();
+  bar.style.display = 'block';
+  bar.textContent = '';
+  var title = document.createElement('div');
+  title.style.fontWeight = '700';
+  var stop = document.createElement('button');
+  stop.textContent = 'Stop';
+  stop.className = 'mini-btn';
+  stop.style.cssText = 'float:right;margin-left:12px';
+  stop.addEventListener('click', stopSpectate);
+  bar.appendChild(stop);
+  if (!m.online) {
+    title.textContent = 'Player is offline';
+    bar.appendChild(title);
+    return;
+  }
+  var label = m.panel + (m.detail ? " \u203A " + m.detail : '');
+  if (!spectateLog.length || spectateLog[spectateLog.length - 1].label !== label) {
+    spectateLog.push({
+      label: label,
+      at: new Date()
+    });
+    if (spectateLog.length > 8) spectateLog.shift();
+  }
+  title.textContent = 'Watching ' + m.username + " \xB7 World " + m.worldId;
+  var now = document.createElement('div');
+  now.textContent = 'Now: ' + label + '  (' + m.x + ', ' + m.y + ')';
+  var hist = document.createElement('div');
+  hist.style.cssText = 'opacity:.7;margin-top:4px;font-size:12px';
+  hist.textContent = spectateLog.slice(0, -1).reverse().map(function (e) {
+    return e.at.toLocaleTimeString() + ' ' + e.label;
+  }).join('  |  ');
+  bar.appendChild(title);
+  bar.appendChild(now);
+  if (hist.textContent) bar.appendChild(hist);
+}
 function openAdminModal() {
   return _openAdminModal.apply(this, arguments);
 }
@@ -6612,7 +6726,11 @@ function renderAdminUsers(users) {
       var muted = u.mutedUntil && u.mutedUntil > Date.now();
       var status = (banned ? '<span class="mod-ban">BANNED</span> ' : '') + (muted ? '<span class="mod-mute">MUTED</span>' : '');
       var li = document.createElement('li');
-      li.innerHTML = '<div class="admin-user-info"><span class="admin-user-name">' + esc(u.username) + (u.isAdmin ? ' <span style="color:#b98bff;">[ADMIN]</span>' : '') + ' ' + status + '</span><span class="admin-user-meta">Lv ' + u.level + " \xB7 $" + fmt(u.money) + (u.online ? " \xB7 <span style=\"color:#7bdc78;\">Online</span>" : " \xB7 Offline") + '</span></div>' + '<div class="admin-user-actions">' + '<button class="mini-btn" data-admin-kick="' + esc(u.username) + '">Kick</button> ' + '<button class="mini-btn' + (muted ? ' warn' : '') + '" data-admin-mute="' + esc(u.username) + '">' + (muted ? 'Unmute' : 'Mute') + '</button> ' + '<button class="mini-btn' + (banned ? ' warn' : '') + '" data-admin-ban="' + esc(u.username) + '">' + (banned ? 'Unban' : 'Ban') + '</button> ' + '<button class="mini-btn" data-admin-gm="' + esc(u.username) + '">Give $</button> ' + '<button class="mini-btn" data-admin-sm="' + esc(u.username) + '">Set $</button> ' + '<button class="mini-btn" data-admin-lv="' + esc(u.username) + '">Lv+1</button> ' + '<button class="mini-btn" data-admin-give="' + esc(u.username) + '">Give</button> ' + '<button class="mini-btn" data-admin-rem="' + esc(u.username) + '">Remove</button> ' + '<button class="mini-btn" data-admin-rmm="' + esc(u.username) + '">Rem Mut</button> ' + '<button class="mini-btn ghost" data-admin-clr="' + esc(u.username) + '">Clear</button> ' + '<button class="mini-btn ghost" data-admin-rst="' + esc(u.username) + '">Reset</button></div>';
+      li.innerHTML = '<div class="admin-user-info"><span class="admin-user-name">' + esc(u.username) + (u.isAdmin ? ' <span style="color:#b98bff;">[ADMIN]</span>' : '') + ' ' + status + '</span><span class="admin-user-meta">Lv ' + u.level + " \xB7 $" + fmt(u.money) + (u.online ? " \xB7 <span style=\"color:#7bdc78;\">Online</span>" : " \xB7 Offline") + '</span></div>' + '<div class="admin-user-actions">' + (u.online ? '<button class="mini-btn" data-admin-watch="' + esc(u.username) + '">Watch</button> ' : '') + '<button class="mini-btn" data-admin-kick="' + esc(u.username) + '">Kick</button> ' + '<button class="mini-btn' + (muted ? ' warn' : '') + '" data-admin-mute="' + esc(u.username) + '">' + (muted ? 'Unmute' : 'Mute') + '</button> ' + '<button class="mini-btn' + (banned ? ' warn' : '') + '" data-admin-ban="' + esc(u.username) + '">' + (banned ? 'Unban' : 'Ban') + '</button> ' + '<button class="mini-btn" data-admin-gm="' + esc(u.username) + '">Give $</button> ' + '<button class="mini-btn" data-admin-sm="' + esc(u.username) + '">Set $</button> ' + '<button class="mini-btn" data-admin-lv="' + esc(u.username) + '">Lv+1</button> ' + '<button class="mini-btn" data-admin-give="' + esc(u.username) + '">Give</button> ' + '<button class="mini-btn" data-admin-rem="' + esc(u.username) + '">Remove</button> ' + '<button class="mini-btn" data-admin-rmm="' + esc(u.username) + '">Rem Mut</button> ' + '<button class="mini-btn ghost" data-admin-clr="' + esc(u.username) + '">Clear</button> ' + '<button class="mini-btn ghost" data-admin-rst="' + esc(u.username) + '">Reset</button></div>';
+      var wb = li.querySelector('[data-admin-watch]');
+      if (wb) wb.addEventListener('click', function () {
+        return startSpectate(u.id, u.username);
+      });
       li.querySelector('[data-admin-kick]').addEventListener('click', function () {
         return adminKick(u.username);
       });

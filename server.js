@@ -3581,6 +3581,7 @@ app.get('/api/boss', dbReady, auth, async (req, res) => {
 /* ---------------------------------------------------------------
  * Static hosting + health
  * ------------------------------------------------------------- */
+app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use(express.static(path.join(__dirname, 'assets')));
 app.get('/healthz', (req, res) => res.json({ ok: true, db: !!DATABASE_URL }));
 app.get('/store', (req, res) => res.sendFile(path.join(__dirname, 'store.html')));
