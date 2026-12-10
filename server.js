@@ -3589,11 +3589,14 @@ app.get(['/servers', '/friends', '/settings', '/customize', '/event', '/admin'],
 const INDEX_HTML = path.join(__dirname, 'index.html');
 const LEGACY_INDEX_HTML = path.join(__dirname, 'index.legacy.html');
 function indexFor(req) {
+  const force = String((req.query && req.query.legacy) || '').toLowerCase();
+  if (force === '1' || force === 'true' || force === 'yes') return LEGACY_INDEX_HTML;
   const ua = req.headers['user-agent'] || '';
   const match = ua.match(/Android\s+(\d+)(?:\.(\d+))?(?:\.(\d+))?/i);
   if (match && parseInt(match[1], 10) < 5) return LEGACY_INDEX_HTML;
   return INDEX_HTML;
 }
+app.get('/legacy', (req, res) => res.sendFile(LEGACY_INDEX_HTML));
 app.get('/', (req, res) => res.sendFile(indexFor(req)));
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
