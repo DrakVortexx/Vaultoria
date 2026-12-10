@@ -1336,6 +1336,9 @@ $('customizeBtn').addEventListener('click', function () {
 $('storeBtn').addEventListener('click', function () {
   window.location.href = '/store';
 });
+$('battlePassBtn').addEventListener('click', function () {
+  window.location.href = '/store?tab=pass';
+});
 function play() {
   return _play.apply(this, arguments);
 }
@@ -2325,7 +2328,7 @@ function drawTrail(id, kind, now) {
         ctx.stroke();
       }
     } else {
-      var hue = kind === 'rainbow' ? (now / 12 + i * 14) % 360 : kind === 'fire' ? 18 + i / arr.length * 26 : 265;
+      var hue = kind === 'rainbow' ? (now / 12 + i * 14) % 360 : kind === 'fire' ? 18 + i / arr.length * 26 : kind === 'aurora' ? (now / 30 + i * 9) % 360 : kind === 'void' ? 276 : kind === 'cosmic' ? 205 + Math.sin(now / 240 + i) * 28 : 265;
       var _g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz * 2);
       _g.addColorStop(0, 'hsla(' + hue + ',95%,72%,' + a.toFixed(3) + ')');
       _g.addColorStop(1, 'hsla(' + hue + ',95%,60%,0)');
@@ -2887,6 +2890,8 @@ function renderVault() {
   $('money').textContent = '$' + fmt(state.money);
   $('bMoney').textContent = '$' + fmt(state.money);
   $('mMoney').textContent = '$' + fmt(state.money);
+  $('wMoney').textContent = '$' + fmt(state.money);
+  $('tMoney').textContent = '$' + fmt(state.money);
   $('hudMoney').textContent = fmt(state.money);
   if (lastMoneyShown != null && state.money > lastMoneyShown) {
     var hm = $('hudMoney');
@@ -2899,6 +2904,8 @@ function renderVault() {
   $('genLevel').textContent = state.level;
   $('luckDisplay').textContent = '+' + Math.round((state.luckBonus || 0) * 100) + '%';
   $('badgeLevel').textContent = state.level;
+  var bpc = $('battlePassCardDesc');
+  if (bpc && state.bpTier != null) bpc.textContent = "Season 1 \xB7 Tier " + state.bpTier + ' / 50';
   var gb = $('genBuy');
   if (state.level >= MAX_LEVEL) {
     gb.textContent = 'MAX LEVEL REACHED';
@@ -3493,6 +3500,7 @@ function _doOfflineUpgrade() {
           state = _r5.state;
           sfxBuy();
           toast('UPGRADED', 'Offline rewards upgraded to level ' + _r5.level, null, '#8affd8');
+          renderVault();
           renderOffline();
           _context32.n = 3;
           break;
@@ -3526,6 +3534,7 @@ function _doOfflineClaim() {
           state = _r6.state;
           sfxBuy();
           toast('EARNINGS', 'Claimed $' + fmt(_r6.earnings) + ' from ' + _r6.hours.toFixed(1) + ' hours offline', null, '#7bdc78');
+          renderVault();
           renderOffline();
           _context33.n = 3;
           break;
@@ -3758,10 +3767,6 @@ function renderAch() {
 $('bazaarBtn').addEventListener('click', function () {
   ac();
   openBazaar();
-});
-$('tradeBtn').addEventListener('click', function () {
-  ac();
-  openTrade();
 });
 function openBazaar() {
   if (!inGame) return;
@@ -4927,10 +4932,6 @@ function openWarzone() {
   wzRenderOnline();
   wzRenderHistory();
 }
-$('warzoneBtn').addEventListener('click', function () {
-  ac();
-  openWarzone();
-});
 var wzMobileBtn = $('mActionsWarzone');
 if (wzMobileBtn) wzMobileBtn.addEventListener('click', function () {
   ac();

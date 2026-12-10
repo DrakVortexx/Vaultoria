@@ -294,6 +294,7 @@ function pageCustomize() {
     var state = r.state || {};
     var money = Number(state.money || 0);
     var ownedProducts = Array.isArray(state.ownedProducts) ? state.ownedProducts : [];
+    var bpCosmetics = Array.isArray(state.bpCosmetics) ? state.bpCosmetics : [];
     var html = '<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><span class="money-chip">$' + fmt(money) + '</span></div>' +
       '<h3>Character Color</h3><div class="customize-grid" id="colorGrid"></div>' +
       '<h3 class="sect">Trail Effect</h3><div class="customize-grid" id="trailGrid"></div>' +
@@ -308,14 +309,19 @@ function pageCustomize() {
       { id: '280', name: 'Purple', price: 10000 },
       { id: '60', name: 'Gold', price: 25000 },
       { id: '180', name: 'Cyan', price: 50000 },
-      { id: '300', name: 'Magenta', price: 100000 }
+      { id: '300', name: 'Magenta', price: 100000 },
+      { id: '160', name: 'Teal Aura', price: 0, battlepass: 'color:160' },
+      { id: '330', name: 'Rose Aura', price: 0, battlepass: 'color:330' }
     ];
     var trails = [
       { id: 'none', name: 'None', price: 0 },
       { id: 'sparkle', name: 'Sparkle', price: 25000 },
       { id: 'fire', name: 'Fire', price: 100000 },
       { id: 'rainbow', name: 'Rainbow', price: 500000 },
-      { id: 'golden', name: 'Golden Sparkle', price: 0, store: true }
+      { id: 'golden', name: 'Golden Sparkle', price: 0, store: true },
+      { id: 'aurora', name: 'Aurora Trail', price: 0, battlepass: 'trail:aurora' },
+      { id: 'void', name: 'Void Trail', price: 0, battlepass: 'trail:void' },
+      { id: 'cosmic', name: 'Cosmic Trail', price: 0, battlepass: 'trail:cosmic' }
     ];
     var glows = [
       { id: 'none', name: 'None', price: 0 },
@@ -330,18 +336,23 @@ function pageCustomize() {
       for (var i = 0; i < options.length; i++) {
         (function (opt) {
           var storeOwned = opt.store ? ownedProducts.indexOf('golden-sparkle') !== -1 : false;
-          var owned = (opt.price === 0 && !opt.store) || current === opt.id || storeOwned;
+          var bpOwned = opt.battlepass ? bpCosmetics.indexOf(opt.battlepass) !== -1 : false;
+          var owned = (opt.price === 0 && !opt.store && !opt.battlepass) || current === opt.id || storeOwned || bpOwned;
           var canAfford = money >= opt.price;
           var selected = current === opt.id;
           var btn = document.createElement('button');
           btn.className = 'customize-option' + (selected ? ' selected' : '');
           btn.style.backgroundColor = type === 'color' ? 'hsl(' + opt.id + ', 70%, 50%)' : '#2a2d3e';
           btn.innerHTML = '<div class="co-name">' + opt.name + '</div>' +
-            '<div class="co-price">' + (owned ? 'OWNED' : opt.store ? '$2.99' : '$' + fmt(opt.price)) + '</div>';
+            '<div class="co-price">' + (owned ? 'OWNED' : opt.store ? '$2.99' : opt.battlepass ? 'BATTLE PASS' : '$' + fmt(opt.price)) + '</div>';
           if (!owned && opt.store) {
             btn.classList.add('disabled');
             btn.title = 'Available in the Store';
             btn.addEventListener('click', function () { window.location.href = '/store'; });
+          } else if (!owned && opt.battlepass) {
+            btn.classList.add('disabled');
+            btn.title = 'Unlock this reward in the Battle Pass';
+            btn.addEventListener('click', function () { window.location.href = '/store?tab=pass'; });
           } else if (!owned && !canAfford) {
             btn.classList.add('disabled');
           } else if (!selected) {

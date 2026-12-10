@@ -26,6 +26,7 @@ const Stripe = require('stripe');
 const luck = require('./luck');
 const genTime = require('./genTime');
 const warzone = require('./warzone');
+const battlepass = require('./battlepass');
 
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'vaultoria-dev-secret-change-me';
@@ -106,10 +107,10 @@ function activeEvent(date = new Date()) {
 
 function genCost(level) {
   const n = Number(level) + 1;
-  // Smooth exponential progression: level 1 = 300, level 100 = 10b
-  const base = 300;
-  const multiplier = 1.12;
-  return Math.floor(base * Math.pow(multiplier, n - 1));
+  // Must match genCost() in index.html exactly so keepers pay the price the
+  // UI shows. Early levels are discounted; level 8+ uses the full curve.
+  const baseCost = Number(level) < 8 ? 300 : 15000;
+  return Math.floor(n * n * baseCost);
 }
 /* ---------------------------------------------------------------
  * Item mutations
@@ -614,8 +615,27 @@ async function stateForUpdate(client, userId) {
   return rows[0];
 }
 
+function bpClaimedOf(row) {
+  const base = { free: [], plus: [], premium: [] };
+  const raw = row && row.bp_claimed;
+  if (raw && typeof raw === 'object') {
+    for (const track of battlepass.TRACKS) {
+      if (Array.isArray(raw[track])) {
+        base[track] = raw[track].map(Number).filter(t => Number.isFinite(t) && t > 0);
+      }
+    }
+  }
+  return base;
+}
+
+function bpCosmeticsOf(row) {
+  const raw = row && row.bp_cosmetics;
+  return Array.isArray(raw) ? raw.map(String) : [];
+}
+
 function publicState(row) {
   const counts = row.counts || {};
+  const bpXp = Number(row.bp_xp || 0);
   return {
     money: Number(row.money || 0),
     level: Number(row.level || 1),
@@ -636,6 +656,13 @@ function publicState(row) {
     customColor: row.custom_color || '47',
     customTrail: row.custom_trail || 'none',
     customGlow: row.custom_glow || 'none',
+    bpSeason: Number(row.bp_season || battlepass.SEASON),
+    bpXp,
+    bpTier: battlepass.tierForXp(bpXp),
+    bpPlus: !!row.bp_plus,
+    bpPremium: !!row.bp_premium,
+    bpClaimed: bpClaimedOf(row),
+    bpCosmetics: bpCosmeticsOf(row),
     wzWins: Number(row.wz_wins || 0),
     wzLosses: Number(row.wz_losses || 0),
     wzMoneyWon: Number(row.wz_money_won || 0)
@@ -1448,6 +1475,8 @@ const CUSTOMIZATION = {
     { id: '60', name: 'Gold', price: 25000 },
     { id: '180', name: 'Cyan', price: 50000 },
     { id: '300', name: 'Magenta', price: 100000 },
+    { id: '160', name: 'Teal Aura', price: 0, battlepass: 'color:160' },
+    { id: '330', name: 'Rose Aura', price: 0, battlepass: 'color:330' },
   ],
   trails: [
     { id: 'none', name: 'None', price: 0 },
@@ -1455,6 +1484,9 @@ const CUSTOMIZATION = {
     { id: 'fire', name: 'Fire', price: 100000 },
     { id: 'rainbow', name: 'Rainbow', price: 500000 },
     { id: 'golden', name: 'Golden Sparkle', price: 0, store: 'golden-sparkle' },
+    { id: 'aurora', name: 'Aurora Trail', price: 0, battlepass: 'trail:aurora' },
+    { id: 'void', name: 'Void Trail', price: 0, battlepass: 'trail:void' },
+    { id: 'cosmic', name: 'Cosmic Trail', price: 0, battlepass: 'trail:cosmic' },
   ],
   glows: [
     { id: 'none', name: 'None', price: 0 },
@@ -1473,7 +1505,7 @@ app.post('/api/customize', dbReady, auth, rateLimit('customize', 5, 60000), asyn
     return res.status(400).json({ error: 'Invalid customization type' });
   }
 
-  const options = type === 'color' ? CUSTOMIZATION.colors : type === 'trail' ? CUSTOMIZATION.trails : CUSTOMIZATION.glow;
+  const options = type === 'color' ? CUSTOMIZATION.colors : type === 'trail' ? CUSTOMIZATION.trails : CUSTOMIZATION.glows;
   const option = options.find(o => o.id === id);
 
   if (!option) {
@@ -1481,8 +1513,23 @@ app.post('/api/customize', dbReady, auth, rateLimit('customize', 5, 60000), asyn
   }
 
   try {
-    const { rows } = await pool.query('SELECT money, custom_trail FROM player_state WHERE user_id = $1', [req.user.id]);
+    const { rows } = await pool.query('SELECT money, custom_trail, bp_cosmetics FROM player_state WHERE user_id = $1', [req.user.id]);
     if (!rows[0]) return res.status(404).json({ error: 'Player not found' });
+
+    // Battle Pass cosmetics can only be equipped once claimed/unlocked.
+    if (option.battlepass) {
+      const owned = bpCosmeticsOf(rows[0]);
+      if (!owned.includes(option.battlepass)) {
+        return res.status(400).json({ error: 'Unlock this reward in the Battle Pass first' });
+      }
+      const column = type === 'color' ? 'custom_color' : type === 'trail' ? 'custom_trail' : 'custom_glow';
+      await pool.query(
+        'UPDATE player_state SET ' + column + ' = $2, updated_at = NOW() WHERE user_id = $1',
+        [req.user.id, id]
+      );
+      const fresh = await stateFor(pool, req.user.id);
+      return res.json({ ok: true, state: publicState(fresh) });
+    }
 
     // Store-bought options can only be equipped by owners; they cost no in-game money.
     if (option.store) {
@@ -1526,6 +1573,22 @@ const STORE_PRODUCTS = {
     description: 'A golden sparkling trail that follows you as you walk.',
     trail: 'golden',
     priceCents: 299
+  },
+  'battlepass-plus': {
+    id: 'battlepass-plus',
+    name: 'Battle Pass Plus',
+    description: 'Unlock the Plus reward track for Season 1 - earlier cosmetics and bigger money bonuses.',
+    category: 'battlepass',
+    bpTrack: 'plus',
+    priceCents: 299
+  },
+  'battlepass-premium': {
+    id: 'battlepass-premium',
+    name: 'Battle Pass Premium',
+    description: 'Unlock the Premium reward track for Season 1 - the earliest cosmetics and the biggest money bonuses. Includes Plus.',
+    category: 'battlepass',
+    bpTrack: 'premium',
+    priceCents: 499
   }
 };
 const PROMO_CODE = 'FRIENDSAREW';
@@ -1560,10 +1623,12 @@ async function ownedProducts(userId) {
 app.get('/api/store', dbReady, auth, async (req, res) => {
   const owned = await ownedProducts(req.user.id);
   res.json({
-    products: Object.values(STORE_PRODUCTS).map(p => ({
-      id: p.id, name: p.name, description: p.description,
-      priceCents: p.priceCents, owned: owned.includes(p.id)
-    })),
+    products: Object.values(STORE_PRODUCTS)
+      .filter(p => p.category !== 'battlepass')
+      .map(p => ({
+        id: p.id, name: p.name, description: p.description,
+        priceCents: p.priceCents, owned: owned.includes(p.id)
+      })),
     stripeReady: !!stripe
   });
 });
@@ -1573,6 +1638,16 @@ app.post('/api/store/checkout', dbReady, auth, rateLimit('store_checkout', 10, 6
   const productId = String((req.body || {}).productId || '');
   const product = STORE_PRODUCTS[productId];
   if (!product) return res.status(400).json({ error: 'Unknown product' });
+  if (product.category === 'battlepass') {
+    const { rows } = await pool.query('SELECT bp_plus, bp_premium FROM player_state WHERE user_id = $1', [req.user.id]);
+    const s = rows[0] || {};
+    if (product.bpTrack === 'plus' && (s.bp_plus || s.bp_premium)) {
+      return res.status(400).json({ error: 'You already own this Battle Pass' });
+    }
+    if (product.bpTrack === 'premium' && s.bp_premium) {
+      return res.status(400).json({ error: 'You already own this Battle Pass' });
+    }
+  }
   const origin = String(req.headers.origin || req.headers.referer || '').replace(/\/$/, '').split('/').slice(0, 3).join('/');
   const base = origin || ('https://' + (req.headers.host || 'localhost:' + PORT));
   try {
@@ -1591,8 +1666,8 @@ app.post('/api/store/checkout', dbReady, auth, rateLimit('store_checkout', 10, 6
       payment_intent_data: { metadata: { userId: String(req.user.id), productId: product.id } },
       // Promo codes (e.g. FRIENDSAREW) are entered inside Stripe Checkout only.
       allow_promotion_codes: true,
-      success_url: base + '/store?purchase=success&session_id={CHECKOUT_SESSION_ID}',
-      cancel_url: base + '/store'
+      success_url: base + '/store?purchase=success&session_id={CHECKOUT_SESSION_ID}' + (product.category === 'battlepass' ? '&tab=pass' : ''),
+      cancel_url: base + '/store' + (product.category === 'battlepass' ? '?tab=pass' : '')
     };
     const session = await stripe.checkout.sessions.create(sessionParams);
     res.json({ url: session.url });
@@ -1627,11 +1702,170 @@ app.get('/api/store/verify', dbReady, auth, async (req, res) => {
     if (product.trail) {
       await pool.query('UPDATE player_state SET custom_trail = $2, updated_at = NOW() WHERE user_id = $1', [req.user.id, product.trail]);
     }
+    // Battle Pass purchases unlock the matching reward track immediately.
+    if (product.bpTrack === 'plus') {
+      await pool.query('UPDATE player_state SET bp_plus = TRUE, updated_at = NOW() WHERE user_id = $1', [req.user.id]);
+    } else if (product.bpTrack === 'premium') {
+      await pool.query('UPDATE player_state SET bp_plus = TRUE, bp_premium = TRUE, updated_at = NOW() WHERE user_id = $1', [req.user.id]);
+    }
     const fresh = await stateFor(pool, req.user.id);
-    res.json({ ok: true, state: publicState(fresh), ownedProducts: await ownedProducts(req.user.id) });
+    res.json({ ok: true, state: publicState(fresh), battlepass: bpPublic(fresh), ownedProducts: await ownedProducts(req.user.id) });
   } catch (e) {
     console.error('[store-verify]', e.message);
     res.status(500).json({ error: 'Could not verify purchase' });
+  }
+});
+
+/* ---------------------------------------------------------------
+ * Battle Pass
+ * XP is earned from playtime (tracked off live websocket sessions).
+ * All cosmetics exist on the free track; paid tracks unlock them
+ * earlier and add bigger money bonuses.
+ * ------------------------------------------------------------- */
+function bpPublic(st) {
+  const xp = Number(st.bp_xp || 0);
+  const tier = battlepass.tierForXp(xp);
+  const curXp = battlepass.cumXp(tier);
+  const nextXp = battlepass.cumXp(Math.min(battlepass.TIERS, tier + 1));
+  return {
+    season: battlepass.SEASON,
+    seasonName: battlepass.SEASON_NAME,
+    maxTier: battlepass.TIERS,
+    xpPerMinute: battlepass.XP_PER_MINUTE,
+    xp,
+    tier,
+    xpInto: Math.max(0, xp - curXp),
+    xpForNext: Math.max(0, nextXp - curXp),
+    nextXp,
+    plus: !!st.bp_plus,
+    premium: !!st.bp_premium,
+    claimed: bpClaimedOf(st),
+    cosmetics: bpCosmeticsOf(st),
+    tiers: battlepass.TIER_DATA,
+    stripeReady: !!stripe,
+    products: ['battlepass-plus', 'battlepass-premium']
+      .map(id => STORE_PRODUCTS[id])
+      .filter(Boolean)
+      .map(p => ({
+        id: p.id, name: p.name, description: p.description, priceCents: p.priceCents,
+        track: p.bpTrack,
+        owned: p.bpTrack === 'plus' ? (!!st.bp_plus || !!st.bp_premium) : !!st.bp_premium
+      }))
+  };
+}
+
+app.get('/api/battlepass', dbReady, auth, async (req, res) => {
+  try {
+    const st = await stateFor(pool, req.user.id);
+    res.json(bpPublic(st));
+  } catch (e) {
+    console.error('[battlepass]', e.message);
+    res.status(500).json({ error: 'Could not load Battle Pass' });
+  }
+});
+
+app.post('/api/battlepass/claim', dbReady, auth, rateLimit('bp_claim', 30, 60000), async (req, res) => {
+  const body = req.body || {};
+  const track = String(body.track || '');
+  if (!battlepass.TRACKS.includes(track)) {
+    return res.status(400).json({ error: 'Invalid reward track' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const st = await stateForUpdate(client, req.user.id);
+
+    if (track === 'premium' && !st.bp_premium) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Unlock the Premium Battle Pass to claim this track' });
+    }
+    if (track === 'plus' && !st.bp_plus && !st.bp_premium) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Unlock the Plus Battle Pass to claim this track' });
+    }
+
+    const currentTier = battlepass.tierForXp(Number(st.bp_xp || 0));
+    const claimed = bpClaimedOf(st);
+    const claimedSet = new Set(claimed[track]);
+    let toClaim = [];
+
+    if (body.all) {
+      for (let t = 1; t <= currentTier; t++) {
+        if (!claimedSet.has(t)) toClaim.push(t);
+      }
+      if (!toClaim.length) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Nothing to claim on this track yet' });
+      }
+    } else {
+      const tier = Math.floor(Number(body.tier));
+      if (!Number.isFinite(tier) || tier < 1 || tier > battlepass.TIERS) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Invalid tier' });
+      }
+      if (tier > currentTier) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Reach tier ' + tier + ' to claim this reward' });
+      }
+      if (claimedSet.has(tier)) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Already claimed' });
+      }
+      toClaim = [tier];
+    }
+
+    let money = 0;
+    const ownedCosmetics = new Set(bpCosmeticsOf(st));
+    const newCosmetics = [];
+    for (const t of toClaim) {
+      const reward = battlepass.rewardFor(track, t);
+      if (reward.type === 'money') {
+        money += reward.amount;
+      } else if (reward.type === 'cosmetic' && !ownedCosmetics.has(reward.key)) {
+        ownedCosmetics.add(reward.key);
+        newCosmetics.push(reward);
+      }
+      claimedSet.add(t);
+    }
+    claimed[track] = [...claimedSet].sort((a, b) => a - b);
+
+    await client.query(
+      `UPDATE player_state
+          SET money = money + $2, bp_claimed = $3, bp_cosmetics = $4, updated_at = NOW()
+        WHERE user_id = $1`,
+      [req.user.id, money, JSON.stringify(claimed), JSON.stringify([...ownedCosmetics])]
+    );
+
+    // Auto-equip the newest cosmetic for each kind so the reward is visible.
+    const equip = {};
+    for (const c of newCosmetics) equip[c.kind] = c.id;
+    if (equip.color != null) {
+      await client.query('UPDATE player_state SET custom_color = $2 WHERE user_id = $1', [req.user.id, equip.color]);
+    }
+    if (equip.trail != null) {
+      await client.query('UPDATE player_state SET custom_trail = $2 WHERE user_id = $1', [req.user.id, equip.trail]);
+    }
+    if (equip.glow != null) {
+      await client.query('UPDATE player_state SET custom_glow = $2 WHERE user_id = $1', [req.user.id, equip.glow]);
+    }
+
+    await client.query('COMMIT');
+    const fresh = await stateFor(pool, req.user.id);
+    res.json({
+      ok: true,
+      claimed: toClaim,
+      money,
+      newCosmetics,
+      state: publicState(fresh),
+      battlepass: bpPublic(fresh)
+    });
+  } catch (e) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('[battlepass-claim]', e.message);
+    res.status(500).json({ error: 'Could not claim reward' });
+  } finally {
+    if (client) client.release();
   }
 });
 
@@ -3431,6 +3665,92 @@ async function broadcastMembers(serverId) {
   }
 }
 
+/* ---------------------------------------------------------------
+ * Battle Pass playtime tracking
+ * A keeper earns Battle Pass XP while holding a live in-game socket.
+ * We accrue to memory and flush to the DB periodically (and on the
+ * last socket closing) so progress is not lost between saves.
+ * ------------------------------------------------------------- */
+const BP_MS_PER_XP = 60000 / battlepass.XP_PER_MINUTE; // 6000ms per XP at 10 XP/min
+const bpOnline = new Map(); // userId -> { sockets, last, carryMs, pending }
+
+function bpStartSession(userId) {
+  let rec = bpOnline.get(userId);
+  if (!rec) {
+    rec = { sockets: 0, last: Date.now(), carryMs: 0, pending: 0 };
+    bpOnline.set(userId, rec);
+  }
+  rec.sockets += 1;
+  rec.last = Date.now();
+}
+
+function bpAccrue(rec) {
+  const now = Date.now();
+  const elapsed = Math.max(0, now - rec.last);
+  rec.last = now;
+  rec.carryMs += elapsed;
+  const xp = Math.floor(rec.carryMs / BP_MS_PER_XP);
+  if (xp > 0) {
+    rec.carryMs -= xp * BP_MS_PER_XP;
+    rec.pending += xp;
+  }
+}
+
+function bpFlush(userId, rec) {
+  if (!DATABASE_URL || !rec || !rec.pending) return;
+  const xp = rec.pending;
+  rec.pending = 0;
+  pool.query(
+    'UPDATE player_state SET bp_xp = bp_xp + $2, updated_at = NOW() WHERE user_id = $1',
+    [userId, xp]
+  ).catch(e => {
+    rec.pending += xp;
+    console.error('[battlepass] xp flush:', e.message);
+  });
+}
+
+function bpEndSession(userId) {
+  const rec = bpOnline.get(userId);
+  if (!rec) return;
+  rec.sockets -= 1;
+  if (rec.sockets > 0) return;
+  bpAccrue(rec);
+  bpOnline.delete(userId);
+  bpFlush(userId, rec);
+}
+
+setInterval(() => {
+  if (!DATABASE_URL) return;
+  for (const [userId, rec] of bpOnline) {
+    bpAccrue(rec);
+    bpFlush(userId, rec);
+  }
+}, 20000);
+
+/* ---------------------------------------------------------------
+ * Admin spectating
+ * An admin can watch one player's position and which panel they have
+ * open. No pixels are streamed; players send small 'ui' updates.
+ * ------------------------------------------------------------- */
+function spectatePush(adminWs) {
+  if (!adminWs.spectating || adminWs.readyState !== 1) return;
+  const target = socketOfUserGlobal(adminWs.spectating);
+  if (!target) {
+    adminWs.send(JSON.stringify({ type: 'spectate', online: false, userId: adminWs.spectating }));
+    return;
+  }
+  const entry = presence.get(target.serverId)?.get(target.userId);
+  const ui = target.ui || { panel: 'world', detail: '', since: 0 };
+  adminWs.send(JSON.stringify({
+    type: 'spectate', online: true, userId: target.userId, username: target.username,
+    worldId: target.serverId, x: entry ? Math.round(entry.x) : null, y: entry ? Math.round(entry.y) : null,
+    zone: entry ? entry.zone : 'world', panel: ui.panel, detail: ui.detail, since: ui.since
+  }));
+}
+setInterval(() => {
+  wss.clients.forEach(c => { if (c.spectating) { try { spectatePush(c); } catch (e) {} } });
+}, 400);
+
 wss.on('connection', (ws, req) => {
   let user;
   try {
@@ -3451,6 +3771,9 @@ wss.on('connection', (ws, req) => {
     ws.username = user.username;
     ws.serverId = null;
     ws.isAlive = true;
+    // Only count playtime while the socket is still open (the ban check above
+    // is async and the client may have disconnected before it resolved).
+    if (ws.readyState === 1) bpStartSession(user.id);
 
     // Check if user is already online (globally) - if so, reload the old tab
     const existingSocket = socketOfUserGlobal(user.id);
@@ -3559,6 +3882,28 @@ wss.on('connection', (ws, req) => {
         return;
       }
 
+      if (msg.type === 'ui') {
+        // What panel the player has open (for admin spectating only).
+        ws.ui = {
+          panel: String(msg.panel || 'world').slice(0, 24),
+          detail: String(msg.detail || '').slice(0, 40),
+          since: Date.now()
+        };
+        return;
+      }
+
+      if (msg.type === 'spectateStart') {
+        if (!(user.isAdmin && user.username === 'knowkey')) return;
+        ws.spectating = parseInt(msg.userId, 10) || null;
+        spectatePush(ws);
+        return;
+      }
+
+      if (msg.type === 'spectateStop') {
+        ws.spectating = null;
+        return;
+      }
+
       if (msg.type === 'say') {
         let text = String(msg.text || '').trim().slice(0, 140);
         if (!text) return;
@@ -3580,6 +3925,7 @@ wss.on('connection', (ws, req) => {
     });
 
     ws.on('close', () => {
+      bpEndSession(user.id);
       const sid = ws.serverId;
       if (sid) {
         const room = presence.get(sid);
