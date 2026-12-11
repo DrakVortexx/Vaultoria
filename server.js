@@ -214,6 +214,92 @@ function vaultUsed(counts) {
 function shieldDuration(rebirths) { return SHIELD_BASE_SECONDS + Number(rebirths || 0) * SHIELD_PER_REBIRTH; }
 
 /* ---------------------------------------------------------------
+ * Market Fluctuations - Speculative Items Shop
+ * Buy items at shop price, they go into vault with metadata for
+ * purchase price. Sell prices fluctuate hourly. Higher value items
+ * have higher variance but also higher potential returns.
+ * ------------------------------------------------------------- */
+let marketInventory = [];
+let marketNextReset = 0;
+const MARKET_RESET_INTERVAL = 3600000; // 1 hour
+
+function generateMarketInventory() {
+  const inventory = [];
+  const now = Date.now();
+  
+  // Generate 3-5 items per rarity tier (excluding event rarities)
+  RARITIES.forEach((rarity, idx) => {
+    if (rarity.weight === 0) return; // Skip event rarities
+    
+    const itemPool = ITEMS_BY_RARITY[rarity.key] || [];
+    if (!itemPool.length) return;
+    
+    const count = Math.floor(Math.random() * 3) + 3; // 3-5 items
+    const shuffled = [...itemPool].sort(() => Math.random() - 0.5);
+    
+    for (let i = 0; i < Math.min(count, shuffled.length); i++) {
+      const itemName = shuffled[i];
+      const baseValue = ITEM_BASE[itemName] || 1;
+      
+      // Shop price is 0.5x to 1.5x base value
+      const priceVariance = 0.5 + Math.random();
+      const shopPrice = Math.floor(baseValue * priceVariance);
+      
+      inventory.push({
+        id: `${rarity.key}_${i}_${now}`,
+        name: itemName,
+        rarity: rarity.key,
+        rarityColor: rarity.color,
+        rarityIndex: idx,
+        shopPrice: Math.max(1, shopPrice),
+        baseValue
+      });
+    }
+  });
+  
+  return inventory;
+}
+
+function getCurrentSellPrice(purchasePrice, baseValue, rarityIndex) {
+  // Higher value = higher variance
+  // Calculate variance based on purchase price tiers
+  let variance;
+  if (purchasePrice < 100) {
+    variance = 0.5 + Math.random() * 1.5; // 0.5x to 2x (small gains/losses)
+  } else if (purchasePrice < 1000) {
+    variance = 0.3 + Math.random() * 2.7; // 0.3x to 3x
+  } else if (purchasePrice < 10000) {
+    variance = 0.2 + Math.random() * 4.8; // 0.2x to 5x
+  } else if (purchasePrice < 100000) {
+    variance = 0.1 + Math.random() * 7.9; // 0.1x to 8x
+  } else if (purchasePrice < 1000000) {
+    variance = 0.05 + Math.random() * 12; // 0.05x to 12x
+  } else if (purchasePrice < 10000000) {
+    variance = 0.01 + Math.random() * 20; // 0.01x to 20x
+  } else {
+    variance = 0.005 + Math.random() * 50; // 0.005x to 50x (massive gambles)
+  }
+  
+  // Rarity also adds to potential gains (higher rarity = better odds)
+  const rarityBonus = 1 + (rarityIndex * 0.1);
+  
+  return Math.floor(purchasePrice * variance * rarityBonus);
+}
+
+// Initialize market on server start
+function initMarket() {
+  marketInventory = generateMarketInventory();
+  marketNextReset = Date.now() + MARKET_RESET_INTERVAL;
+}
+
+function checkMarketReset() {
+  if (Date.now() >= marketNextReset) {
+    marketInventory = generateMarketInventory();
+    marketNextReset = Date.now() + MARKET_RESET_INTERVAL;
+  }
+}
+
+/* ---------------------------------------------------------------
  * Market & Breach.
  * The Market sells shortcuts for cash. A Breach raids another
  * player's vault in your world: steal from one random stack plus
@@ -981,29 +1067,61 @@ app.post('/api/sell', dbReady, auth, rateLimit('sell', 30, 60000), async (req, r
 
     if (body.all) {
       for (const key in counts) {
-        const ri = ITEM_RARITY[baseName(key)];
-        if (ri == null) continue;
+        // Check if it's a speculative item
+        if (key.startsWith('SPEC|')) {
+          const parts = key.split('|');
+          const purchasePrice = Number(parts[1]);
+          const rarityIndex = Number(parts[2]);
+          const c = Number(counts[key] || 0);
+          const sellPrice = getCurrentSellPrice(purchasePrice, 0, rarityIndex);
+          gain += sellPrice * c;
+          sold += c;
+          delete counts[key];
+        } else {
+          // Regular item
+          const ri = ITEM_RARITY[baseName(key)];
+          if (ri == null) continue;
+          const c = Number(counts[key] || 0);
+          gain += itemValueFor(key) * c;
+          sold += c;
+          delete counts[key];
+        }
+      }
+    } else {
+      const key = String(body.item || '');
+      
+      // Check if it's a speculative item
+      if (key.startsWith('SPEC|')) {
+        const parts = key.split('|');
+        const purchasePrice = Number(parts[1]);
+        const rarityIndex = Number(parts[2]);
         const c = Number(counts[key] || 0);
+        if (c <= 0) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'You do not have that item' });
+        }
+        const sellPrice = getCurrentSellPrice(purchasePrice, 0, rarityIndex);
+        gain += sellPrice * c;
+        sold += c;
+        delete counts[key];
+      } else {
+        // Regular item
+        const ri = ITEM_RARITY[baseName(key)];
+        if (ri == null) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'Unknown item' });
+        }
+        const c = Number(counts[key] || 0);
+        if (c <= 0) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'You do not have that item' });
+        }
         gain += itemValueFor(key) * c;
         sold += c;
         delete counts[key];
       }
-    } else {
-      const key = String(body.item || '');
-      const ri = ITEM_RARITY[baseName(key)];
-      if (ri == null) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'Unknown item' });
-      }
-      const c = Number(counts[key] || 0);
-      if (c <= 0) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'You do not have that item' });
-      }
-      gain += itemValueFor(key) * c;
-      sold += c;
-      delete counts[key];
     }
+    
     if (gain <= 0) {
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Nothing to sell' });
@@ -1263,10 +1381,13 @@ app.post('/api/shield', dbReady, auth, async (req, res) => {
 
 app.get('/api/market', dbReady, auth, async (req, res) => {
   try {
+    checkMarketReset(); // Check if we need to refresh inventory
+    
     const st = await stateFor(pool, req.user.id);
     const now = Date.now();
     const nextOk = (lastBreach.get(req.user.id) || 0) + BREACH_COOLDOWN_MS;
     const cooldown = nextOk > now ? nextOk - now : 0;
+    
     res.json({
       items: [{
         id: 'breach',
@@ -1275,7 +1396,9 @@ app.get('/api/market', dbReady, auth, async (req, res) => {
         price: breachPrice(st.level),
         owned: Number(st.breaches || 0),
         cooldown
-      }]
+      }],
+      speculative: marketInventory,
+      nextReset: marketNextReset
     });
   } catch (e) {
     console.error('[market]', e.message);
@@ -1296,6 +1419,50 @@ app.post('/api/market/buy', dbReady, auth, rateLimit('market_buy', 10, 60000), a
     res.json({ ok: true, price, state: publicState(fresh) });
   } catch (e) {
     console.error('[market-buy]', e.message);
+    res.status(500).json({ error: 'Could not complete purchase' });
+  }
+});
+
+app.post('/api/market/speculative/buy', dbReady, auth, rateLimit('spec_buy', 20, 60000), async (req, res) => {
+  try {
+    checkMarketReset();
+    
+    const body = req.body || {};
+    const itemId = String(body.itemId || '');
+    
+    // Find the item in market inventory
+    const marketItem = marketInventory.find(i => i.id === itemId);
+    if (!marketItem) {
+      return res.status(400).json({ error: 'Item no longer available' });
+    }
+    
+    const st = await stateForUpdate(pool, req.user.id);
+    const price = marketItem.shopPrice;
+    
+    if (Number(st.money || 0) < price) {
+      return res.status(400).json({ error: 'Not enough money' });
+    }
+    
+    // Check vault capacity
+    const counts = st.counts || {};
+    if (vaultUsed(counts) >= vaultCap(st.rebirths)) {
+      return res.status(400).json({ error: 'Vault is full' });
+    }
+    
+    // Create a special key for speculative items: "SPEC|purchasePrice|rarityIndex|itemName"
+    const specKey = `SPEC|${price}|${marketItem.rarityIndex}|${marketItem.name}`;
+    const newCounts = { ...counts };
+    newCounts[specKey] = (Number(newCounts[specKey]) || 0) + 1;
+    
+    await pool.query(
+      'UPDATE player_state SET money = money - $2, counts = $3, updated_at = NOW() WHERE user_id = $1',
+      [req.user.id, price, JSON.stringify(newCounts)]
+    );
+    
+    const fresh = await stateFor(pool, req.user.id);
+    res.json({ ok: true, price, item: marketItem.name, state: publicState(fresh) });
+  } catch (e) {
+    console.error('[speculative-buy]', e.message);
     res.status(500).json({ error: 'Could not complete purchase' });
   }
 });
@@ -4036,10 +4203,13 @@ setInterval(() => {
 initDb()
   .then(() => {
     if (stripe) ensurePromoCoupon().catch(e => console.error('[store] promo setup:', e.message));
+    initMarket(); // Initialize market inventory
+    console.log('[market] initialized with ' + marketInventory.length + ' items');
     server.listen(PORT, () => console.log('[vaultoria] listening on port ' + PORT));
   })
   .catch(err => {
     console.error('[vaultoria] failed to init DB:', err.message);
+    initMarket(); // Still initialize market even if DB fails
     server.listen(PORT, () => console.log('[vaultoria] listening on port ' + PORT + ' (database unavailable)'));
   });
 
