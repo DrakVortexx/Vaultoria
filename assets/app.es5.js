@@ -1339,33 +1339,61 @@ $('storeBtn').addEventListener('click', function () {
 $('battlePassBtn').addEventListener('click', function () {
   window.location.href = '/store?tab=pass';
 });
+$('normalWorldBtn').addEventListener('click', joinNormalWorld);
+$('peacefulWorldBtn').addEventListener('click', joinPeacefulWorld);
 function play() {
   return _play.apply(this, arguments);
 }
 function _play() {
   _play = _asyncToGenerator(_regenerator().m(function _callee25() {
-    var p, _yield$api, servers, target, created, _t22;
+    var cost;
     return _regenerator().w(function (_context25) {
-      while (1) switch (_context25.p = _context25.n) {
+      while (1) switch (_context25.n) {
         case 0:
-          _context25.p = 0;
+          try {
+            cost = Math.floor(state.money * 0.05);
+            $('peacefulCost').textContent = '$' + fmt(cost);
+            $('playChoiceModal').classList.remove('hidden');
+          } catch (err) {
+            toast('OOPS', err.message, null, '#ff6b8a');
+          }
+        case 1:
+          return _context25.a(2);
+      }
+    }, _callee25);
+  }));
+  return _play.apply(this, arguments);
+}
+function joinNormalWorld() {
+  return _joinNormalWorld.apply(this, arguments);
+}
+function _joinNormalWorld() {
+  _joinNormalWorld = _asyncToGenerator(_regenerator().m(function _callee26() {
+    var p, _yield$api, servers, target, created, _t22;
+    return _regenerator().w(function (_context26) {
+      while (1) switch (_context26.p = _context26.n) {
+        case 0:
+          _context26.p = 0;
+          $('playChoiceModal').classList.add('hidden');
           p = $('dashPanel');
           p.classList.remove('hidden');
           p.innerHTML = '<div class="spinner">Finding an open world...</div>';
-          _context25.n = 1;
+          _context26.n = 1;
           return api('/servers');
         case 1:
-          _yield$api = _context25.v;
+          _yield$api = _context26.v;
           servers = _yield$api.servers;
           target = servers.find(function (s) {
-            return s.members < s.capacity;
+            return s.members < s.capacity && !s.peaceful;
           });
-          if (!target && servers.length) target = servers[0];
+          if (!target && servers.length) target = servers.find(function (s) {
+            return !s.peaceful;
+          }) || servers[0];
           if (target) {
-            _context25.n = 3;
+            _context26.n = 3;
             break;
           }
-          _context25.n = 2;
+          _context26.n = 2;
           return api('/servers', {
             method: 'POST',
             body: JSON.stringify({
@@ -1373,25 +1401,65 @@ function _play() {
             })
           });
         case 2:
-          created = _context25.v;
+          created = _context26.v;
           target = created.server;
         case 3:
-          _context25.n = 4;
+          _context26.n = 4;
           return enterServer(target.id, 'World ' + target.id);
         case 4:
           refreshEvent();
-          _context25.n = 6;
+          _context26.n = 6;
           break;
         case 5:
-          _context25.p = 5;
-          _t22 = _context25.v;
+          _context26.p = 5;
+          _t22 = _context26.v;
           toast('OOPS', _t22.message, null, '#ff6b8a');
         case 6:
-          return _context25.a(2);
+          return _context26.a(2);
       }
-    }, _callee25, null, [[0, 5]]);
+    }, _callee26, null, [[0, 5]]);
   }));
-  return _play.apply(this, arguments);
+  return _joinNormalWorld.apply(this, arguments);
+}
+function joinPeacefulWorld() {
+  return _joinPeacefulWorld.apply(this, arguments);
+}
+function _joinPeacefulWorld() {
+  _joinPeacefulWorld = _asyncToGenerator(_regenerator().m(function _callee27() {
+    var p, r, _t23;
+    return _regenerator().w(function (_context27) {
+      while (1) switch (_context27.p = _context27.n) {
+        case 0:
+          _context27.p = 0;
+          $('playChoiceModal').classList.add('hidden');
+          p = $('dashPanel');
+          p.classList.remove('hidden');
+          p.innerHTML = '<div class="spinner">Joining peaceful world...</div>';
+          _context27.n = 1;
+          return api('/servers/peaceful/join', {
+            method: 'POST'
+          });
+        case 1:
+          r = _context27.v;
+          _context27.n = 2;
+          return loadState();
+        case 2:
+          _context27.n = 3;
+          return enterServer(r.serverId, 'Peaceful World');
+        case 3:
+          refreshEvent();
+          _context27.n = 5;
+          break;
+        case 4:
+          _context27.p = 4;
+          _t23 = _context27.v;
+          toast('OOPS', _t23.message, null, '#ff6b8a');
+        case 5:
+          return _context27.a(2);
+      }
+    }, _callee27, null, [[0, 4]]);
+  }));
+  return _joinPeacefulWorld.apply(this, arguments);
 }
 function esc(s) {
   return String(s).replace(/[&<>"']/g, function (c) {
@@ -1408,18 +1476,18 @@ function enterServer(_x5, _x6) {
   return _enterServer.apply(this, arguments);
 }
 function _enterServer() {
-  _enterServer = _asyncToGenerator(_regenerator().m(function _callee26(sid, name) {
-    var r, savedOk, b, _t23, _t24;
-    return _regenerator().w(function (_context26) {
-      while (1) switch (_context26.p = _context26.n) {
+  _enterServer = _asyncToGenerator(_regenerator().m(function _callee28(sid, name) {
+    var r, savedOk, b, _t24, _t25;
+    return _regenerator().w(function (_context28) {
+      while (1) switch (_context28.p = _context28.n) {
         case 0:
-          _context26.p = 0;
-          _context26.n = 1;
+          _context28.p = 0;
+          _context28.n = 1;
           return api('/servers/' + sid + '/join', {
             method: 'POST'
           });
         case 1:
-          r = _context26.v;
+          r = _context28.v;
           mySlot = r.slot;
           currentServer = {
             id: sid
@@ -1442,31 +1510,31 @@ function _enterServer() {
           renderVault();
           addChat('sys', 'You joined World ' + currentServer.id + ' (slot ' + (mySlot + 1) + '/8).');
           refreshEvent();
-          _context26.p = 2;
-          _context26.n = 3;
+          _context28.p = 2;
+          _context28.n = 3;
           return api('/boss');
         case 3:
-          b = _context26.v;
+          b = _context28.v;
           if (b) {
             if (b.boss) onBoss(b.boss);
             setBossYou(b.you);
           }
-          _context26.n = 5;
+          _context28.n = 5;
           break;
         case 4:
-          _context26.p = 4;
-          _t23 = _context26.v;
+          _context28.p = 4;
+          _t24 = _context28.v;
         case 5:
-          _context26.n = 7;
+          _context28.n = 7;
           break;
         case 6:
-          _context26.p = 6;
-          _t24 = _context26.v;
-          toast('OOPS', _t24.message, null, '#ff6b8a');
+          _context28.p = 6;
+          _t25 = _context28.v;
+          toast('OOPS', _t25.message, null, '#ff6b8a');
         case 7:
-          return _context26.a(2);
+          return _context28.a(2);
       }
-    }, _callee26, null, [[2, 4], [0, 6]]);
+    }, _callee28, null, [[2, 4], [0, 6]]);
   }));
   return _enterServer.apply(this, arguments);
 }
@@ -2828,7 +2896,7 @@ function updateHint() {
   var wb = $('warzoneBtn');
   if (wb) wb.textContent = nearWarzone() ? 'ENTER WARZONE' : 'Warzone';
 }
-var MODAL_IDS = ['vaultModal', 'bazaarModal', 'marketModal', 'leaderModal', 'wheelModal', 'bossModal', 'tradeModal', 'warzoneModal'];
+var MODAL_IDS = ['vaultModal', 'bazaarModal', 'marketModal', 'leaderModal', 'wheelModal', 'bossModal', 'tradeModal', 'warzoneModal', 'playChoiceModal'];
 function anyModalOpen() {
   return MODAL_IDS.some(function (id) {
     return !$(id).classList.contains('hidden');
@@ -3073,28 +3141,28 @@ function finishGen() {
   return _finishGen.apply(this, arguments);
 }
 function _finishGen() {
-  _finishGen = _asyncToGenerator(_regenerator().m(function _callee27() {
-    var r, rar, mut, color, idx, el, _t25;
-    return _regenerator().w(function (_context27) {
-      while (1) switch (_context27.p = _context27.n) {
+  _finishGen = _asyncToGenerator(_regenerator().m(function _callee29() {
+    var r, rar, mut, color, idx, el, _t26;
+    return _regenerator().w(function (_context29) {
+      while (1) switch (_context29.p = _context29.n) {
         case 0:
           if (!genBusy) {
-            _context27.n = 1;
+            _context29.n = 1;
             break;
           }
-          return _context27.a(2);
+          return _context29.a(2);
         case 1:
           genBusy = true;
           generating = false;
           $('generator').classList.remove('charging');
           $('gen').disabled = true;
-          _context27.p = 2;
-          _context27.n = 3;
+          _context29.p = 2;
+          _context29.n = 3;
           return api('/generate', {
             method: 'POST'
           });
         case 3:
-          r = _context27.v;
+          r = _context29.v;
           state = r.state;
           rar = RARITIES.find(function (x) {
             return x.key === r.rarity;
@@ -3124,21 +3192,21 @@ function _finishGen() {
           if (r.bossDefeated) onBossDefeated(r.bossDefeated);
           renderVault();
           refreshTutorial();
-          _context27.n = 5;
+          _context29.n = 5;
           break;
         case 4:
-          _context27.p = 4;
-          _t25 = _context27.v;
-          toast('OOPS', _t25.message, null, '#ff6b8a');
+          _context29.p = 4;
+          _t26 = _context29.v;
+          toast('OOPS', _t26.message, null, '#ff6b8a');
         case 5:
-          _context27.p = 5;
+          _context29.p = 5;
           genBusy = false;
           $('gen').disabled = false;
-          return _context27.f(5);
+          return _context29.f(5);
         case 6:
-          return _context27.a(2);
+          return _context29.a(2);
       }
-    }, _callee27, null, [[2, 4, 5, 6]]);
+    }, _callee29, null, [[2, 4, 5, 6]]);
   }));
   return _finishGen.apply(this, arguments);
 }
@@ -3160,20 +3228,20 @@ function sellItem(_x9, _x0) {
   return _sellItem.apply(this, arguments);
 }
 function _sellItem() {
-  _sellItem = _asyncToGenerator(_regenerator().m(function _callee28(item, ev) {
-    var box, _r, _t26;
-    return _regenerator().w(function (_context28) {
-      while (1) switch (_context28.p = _context28.n) {
+  _sellItem = _asyncToGenerator(_regenerator().m(function _callee30(item, ev) {
+    var box, _r, _t27;
+    return _regenerator().w(function (_context30) {
+      while (1) switch (_context30.p = _context30.n) {
         case 0:
           if (state.counts[item]) {
-            _context28.n = 1;
+            _context30.n = 1;
             break;
           }
-          return _context28.a(2);
+          return _context30.a(2);
         case 1:
           box = (ev && (ev.currentTarget || ev.target)).getBoundingClientRect();
-          _context28.p = 2;
-          _context28.n = 3;
+          _context30.p = 2;
+          _context30.n = 3;
           return api('/sell', {
             method: 'POST',
             body: JSON.stringify({
@@ -3181,7 +3249,7 @@ function _sellItem() {
             })
           });
         case 3:
-          _r = _context28.v;
+          _r = _context30.v;
           state = _r.state;
           salesCount++;
           sfxSell();
@@ -3189,16 +3257,16 @@ function _sellItem() {
           if (_r.newAch && _r.newAch.length) showNewAch(_r.newAch);
           if (_r.daily) dailyData = Object.assign({}, dailyData, _r.daily);
           renderVault();
-          _context28.n = 5;
+          _context30.n = 5;
           break;
         case 4:
-          _context28.p = 4;
-          _t26 = _context28.v;
-          toast('OOPS', _t26.message, null, '#ff6b8a');
+          _context30.p = 4;
+          _t27 = _context30.v;
+          toast('OOPS', _t27.message, null, '#ff6b8a');
         case 5:
-          return _context28.a(2);
+          return _context30.a(2);
       }
-    }, _callee28, null, [[2, 4]]);
+    }, _callee30, null, [[2, 4]]);
   }));
   return _sellItem.apply(this, arguments);
 }
@@ -3206,21 +3274,21 @@ function sellAllItems(_x1) {
   return _sellAllItems.apply(this, arguments);
 }
 function _sellAllItems() {
-  _sellAllItems = _asyncToGenerator(_regenerator().m(function _callee29(srcEl) {
-    var src, box, _r2, _t27;
-    return _regenerator().w(function (_context29) {
-      while (1) switch (_context29.p = _context29.n) {
+  _sellAllItems = _asyncToGenerator(_regenerator().m(function _callee31(srcEl) {
+    var src, box, _r2, _t28;
+    return _regenerator().w(function (_context31) {
+      while (1) switch (_context31.p = _context31.n) {
         case 0:
           if (!(!state || !Object.keys(state.counts || {}).length)) {
-            _context29.n = 1;
+            _context31.n = 1;
             break;
           }
-          return _context29.a(2);
+          return _context31.a(2);
         case 1:
           src = srcEl || $('sellAll');
           box = src.getBoundingClientRect();
-          _context29.p = 2;
-          _context29.n = 3;
+          _context31.p = 2;
+          _context31.n = 3;
           return api('/sell', {
             method: 'POST',
             body: JSON.stringify({
@@ -3228,7 +3296,7 @@ function _sellAllItems() {
             })
           });
         case 3:
-          _r2 = _context29.v;
+          _r2 = _context31.v;
           state = _r2.state;
           salesCount++;
           sfxSell();
@@ -3240,16 +3308,16 @@ function _sellAllItems() {
           if (_r2.newAch && _r2.newAch.length) showNewAch(_r2.newAch);
           if (_r2.daily) dailyData = Object.assign({}, dailyData, _r2.daily);
           renderVault();
-          _context29.n = 5;
+          _context31.n = 5;
           break;
         case 4:
-          _context29.p = 4;
-          _t27 = _context29.v;
-          toast('OOPS', _t27.message, null, '#ff6b8a');
+          _context31.p = 4;
+          _t28 = _context31.v;
+          toast('OOPS', _t28.message, null, '#ff6b8a');
         case 5:
-          return _context29.a(2);
+          return _context31.a(2);
       }
-    }, _callee29, null, [[2, 4]]);
+    }, _callee31, null, [[2, 4]]);
   }));
   return _sellAllItems.apply(this, arguments);
 }
@@ -3382,18 +3450,18 @@ function doRebirth() {
   return _doRebirth.apply(this, arguments);
 }
 function _doRebirth() {
-  _doRebirth = _asyncToGenerator(_regenerator().m(function _callee30() {
-    var _r3, _t28;
-    return _regenerator().w(function (_context30) {
-      while (1) switch (_context30.p = _context30.n) {
+  _doRebirth = _asyncToGenerator(_regenerator().m(function _callee32() {
+    var _r3, _t29;
+    return _regenerator().w(function (_context32) {
+      while (1) switch (_context32.p = _context32.n) {
         case 0:
-          _context30.p = 0;
-          _context30.n = 1;
+          _context32.p = 0;
+          _context32.n = 1;
           return api('/rebirth', {
             method: 'POST'
           });
         case 1:
-          _r3 = _context30.v;
+          _r3 = _context32.v;
           state = _r3.state;
           sfxBuy();
           toast('REBIRTH', 'Rebirth ' + _r3.rebirths + " \u2014 the vault resets but grows", null, '#8affd8');
@@ -3401,16 +3469,16 @@ function _doRebirth() {
           if (_r3.newAch && _r3.newAch.length) showNewAch(_r3.newAch);
           renderVault();
           refreshTutorial();
-          _context30.n = 3;
+          _context32.n = 3;
           break;
         case 2:
-          _context30.p = 2;
-          _t28 = _context30.v;
-          toast('OOPS', _t28.message, null, '#ff6b8a');
+          _context32.p = 2;
+          _t29 = _context32.v;
+          toast('OOPS', _t29.message, null, '#ff6b8a');
         case 3:
-          return _context30.a(2);
+          return _context32.a(2);
       }
-    }, _callee30, null, [[0, 2]]);
+    }, _callee32, null, [[0, 2]]);
   }));
   return _doRebirth.apply(this, arguments);
 }
@@ -3418,23 +3486,23 @@ function renderOffline() {
   return _renderOffline.apply(this, arguments);
 }
 function _renderOffline() {
-  _renderOffline = _asyncToGenerator(_regenerator().m(function _callee31() {
-    var list, _r4, ol, claimLi, claimBtn, _t29;
-    return _regenerator().w(function (_context31) {
-      while (1) switch (_context31.p = _context31.n) {
+  _renderOffline = _asyncToGenerator(_regenerator().m(function _callee33() {
+    var list, _r4, ol, claimLi, claimBtn, _t30;
+    return _regenerator().w(function (_context33) {
+      while (1) switch (_context33.p = _context33.n) {
         case 0:
           list = $('offlineList');
           if (list) {
-            _context31.n = 1;
+            _context33.n = 1;
             break;
           }
-          return _context31.a(2);
+          return _context33.a(2);
         case 1:
-          _context31.p = 1;
-          _context31.n = 2;
+          _context33.p = 1;
+          _context33.n = 2;
           return api('/offline');
         case 2:
-          _r4 = _context31.v;
+          _r4 = _context33.v;
           ol = _r4.offlineLevel || 0;
           $('offlineInfo').textContent = 'Offline Level ' + ol + ' / ' + _r4.available.length;
           list.innerHTML = '';
@@ -3468,16 +3536,16 @@ function _renderOffline() {
             claimLi.appendChild(claimBtn);
             list.appendChild(claimLi);
           }
-          _context31.n = 4;
+          _context33.n = 4;
           break;
         case 3:
-          _context31.p = 3;
-          _t29 = _context31.v;
-          toast('OOPS', _t29.message, null, '#ff6b8a');
+          _context33.p = 3;
+          _t30 = _context33.v;
+          toast('OOPS', _t30.message, null, '#ff6b8a');
         case 4:
-          return _context31.a(2);
+          return _context33.a(2);
       }
-    }, _callee31, null, [[1, 3]]);
+    }, _callee33, null, [[1, 3]]);
   }));
   return _renderOffline.apply(this, arguments);
 }
@@ -3485,33 +3553,33 @@ function doOfflineUpgrade(_x10) {
   return _doOfflineUpgrade.apply(this, arguments);
 }
 function _doOfflineUpgrade() {
-  _doOfflineUpgrade = _asyncToGenerator(_regenerator().m(function _callee32(level) {
-    var _r5, _t30;
-    return _regenerator().w(function (_context32) {
-      while (1) switch (_context32.p = _context32.n) {
+  _doOfflineUpgrade = _asyncToGenerator(_regenerator().m(function _callee34(level) {
+    var _r5, _t31;
+    return _regenerator().w(function (_context34) {
+      while (1) switch (_context34.p = _context34.n) {
         case 0:
-          _context32.p = 0;
-          _context32.n = 1;
+          _context34.p = 0;
+          _context34.n = 1;
           return api('/offline/upgrade', {
             method: 'POST'
           });
         case 1:
-          _r5 = _context32.v;
+          _r5 = _context34.v;
           state = _r5.state;
           sfxBuy();
           toast('UPGRADED', 'Offline rewards upgraded to level ' + _r5.level, null, '#8affd8');
           renderVault();
           renderOffline();
-          _context32.n = 3;
+          _context34.n = 3;
           break;
         case 2:
-          _context32.p = 2;
-          _t30 = _context32.v;
-          toast('OOPS', _t30.message, null, '#ff6b8a');
+          _context34.p = 2;
+          _t31 = _context34.v;
+          toast('OOPS', _t31.message, null, '#ff6b8a');
         case 3:
-          return _context32.a(2);
+          return _context34.a(2);
       }
-    }, _callee32, null, [[0, 2]]);
+    }, _callee34, null, [[0, 2]]);
   }));
   return _doOfflineUpgrade.apply(this, arguments);
 }
@@ -3519,33 +3587,33 @@ function doOfflineClaim() {
   return _doOfflineClaim.apply(this, arguments);
 }
 function _doOfflineClaim() {
-  _doOfflineClaim = _asyncToGenerator(_regenerator().m(function _callee33() {
-    var _r6, _t31;
-    return _regenerator().w(function (_context33) {
-      while (1) switch (_context33.p = _context33.n) {
+  _doOfflineClaim = _asyncToGenerator(_regenerator().m(function _callee35() {
+    var _r6, _t32;
+    return _regenerator().w(function (_context35) {
+      while (1) switch (_context35.p = _context35.n) {
         case 0:
-          _context33.p = 0;
-          _context33.n = 1;
+          _context35.p = 0;
+          _context35.n = 1;
           return api('/offline/claim', {
             method: 'POST'
           });
         case 1:
-          _r6 = _context33.v;
+          _r6 = _context35.v;
           state = _r6.state;
           sfxBuy();
           toast('EARNINGS', 'Claimed $' + fmt(_r6.earnings) + ' from ' + _r6.hours.toFixed(1) + ' hours offline', null, '#7bdc78');
           renderVault();
           renderOffline();
-          _context33.n = 3;
+          _context35.n = 3;
           break;
         case 2:
-          _context33.p = 2;
-          _t31 = _context33.v;
-          toast('OOPS', _t31.message, null, '#ff6b8a');
+          _context35.p = 2;
+          _t32 = _context35.v;
+          toast('OOPS', _t32.message, null, '#ff6b8a');
         case 3:
-          return _context33.a(2);
+          return _context35.a(2);
       }
-    }, _callee33, null, [[0, 2]]);
+    }, _callee35, null, [[0, 2]]);
   }));
   return _doOfflineClaim.apply(this, arguments);
 }
@@ -3828,32 +3896,32 @@ function renderMarket() {
   return _renderMarket.apply(this, arguments);
 }
 function _renderMarket() {
-  _renderMarket = _asyncToGenerator(_regenerator().m(function _callee34() {
-    var list, _iterator15, _step15, _loop1, _t32, _t33;
-    return _regenerator().w(function (_context35) {
-      while (1) switch (_context35.p = _context35.n) {
+  _renderMarket = _asyncToGenerator(_regenerator().m(function _callee36() {
+    var list, _iterator15, _step15, _loop1, _t33, _t34;
+    return _regenerator().w(function (_context37) {
+      while (1) switch (_context37.p = _context37.n) {
         case 0:
           list = $('marketList');
           if (state) {
-            _context35.n = 1;
+            _context37.n = 1;
             break;
           }
-          return _context35.a(2);
+          return _context37.a(2);
         case 1:
           $('mMoney').textContent = '$' + fmt(state.money);
           list.innerHTML = '<li class="empty">Loading Market...</li>';
-          _context35.p = 2;
-          _context35.n = 3;
+          _context37.p = 2;
+          _context37.n = 3;
           return api('/market');
         case 3:
-          marketData = _context35.v;
+          marketData = _context37.v;
           list.innerHTML = '';
           _iterator15 = _createForOfIteratorHelper(marketData.items || []);
-          _context35.p = 4;
+          _context37.p = 4;
           _loop1 = _regenerator().m(function _loop1() {
             var it, li, extra, btn;
-            return _regenerator().w(function (_context34) {
-              while (1) switch (_context34.n) {
+            return _regenerator().w(function (_context36) {
+              while (1) switch (_context36.n) {
                 case 0:
                   it = _step15.value;
                   li = document.createElement('li');
@@ -3868,42 +3936,42 @@ function _renderMarket() {
                   });
                   list.appendChild(li);
                 case 1:
-                  return _context34.a(2);
+                  return _context36.a(2);
               }
             }, _loop1);
           });
           _iterator15.s();
         case 5:
           if ((_step15 = _iterator15.n()).done) {
-            _context35.n = 7;
+            _context37.n = 7;
             break;
           }
-          return _context35.d(_regeneratorValues(_loop1()), 6);
+          return _context37.d(_regeneratorValues(_loop1()), 6);
         case 6:
-          _context35.n = 5;
+          _context37.n = 5;
           break;
         case 7:
-          _context35.n = 9;
+          _context37.n = 9;
           break;
         case 8:
-          _context35.p = 8;
-          _t32 = _context35.v;
-          _iterator15.e(_t32);
+          _context37.p = 8;
+          _t33 = _context37.v;
+          _iterator15.e(_t33);
         case 9:
-          _context35.p = 9;
+          _context37.p = 9;
           _iterator15.f();
-          return _context35.f(9);
+          return _context37.f(9);
         case 10:
-          _context35.n = 12;
+          _context37.n = 12;
           break;
         case 11:
-          _context35.p = 11;
-          _t33 = _context35.v;
-          list.innerHTML = '<li class="empty">' + esc(_t33.message) + '</li>';
+          _context37.p = 11;
+          _t34 = _context37.v;
+          list.innerHTML = '<li class="empty">' + esc(_t34.message) + '</li>';
         case 12:
-          return _context35.a(2);
+          return _context37.a(2);
       }
-    }, _callee34, null, [[4, 8, 9, 10], [2, 11]]);
+    }, _callee36, null, [[4, 8, 9, 10], [2, 11]]);
   }));
   return _renderMarket.apply(this, arguments);
 }
@@ -3911,13 +3979,13 @@ function buyMarketItem(_x11) {
   return _buyMarketItem.apply(this, arguments);
 }
 function _buyMarketItem() {
-  _buyMarketItem = _asyncToGenerator(_regenerator().m(function _callee35(id) {
-    var _r7, _t34;
-    return _regenerator().w(function (_context36) {
-      while (1) switch (_context36.p = _context36.n) {
+  _buyMarketItem = _asyncToGenerator(_regenerator().m(function _callee37(id) {
+    var _r7, _t35;
+    return _regenerator().w(function (_context38) {
+      while (1) switch (_context38.p = _context38.n) {
         case 0:
-          _context36.p = 0;
-          _context36.n = 1;
+          _context38.p = 0;
+          _context38.n = 1;
           return api('/market/buy', {
             method: 'POST',
             body: JSON.stringify({
@@ -3925,23 +3993,23 @@ function _buyMarketItem() {
             })
           });
         case 1:
-          _r7 = _context36.v;
+          _r7 = _context38.v;
           state = _r7.state;
           sfxBuy();
           toast('PURCHASED', 'Breach added to your arsenal', '$' + fmt(_r7.price), '#ffb648');
           renderVault();
           renderMarket();
           renderBreachTargets();
-          _context36.n = 3;
+          _context38.n = 3;
           break;
         case 2:
-          _context36.p = 2;
-          _t34 = _context36.v;
-          toast('OOPS', _t34.message, null, '#ff6b8a');
+          _context38.p = 2;
+          _t35 = _context38.v;
+          toast('OOPS', _t35.message, null, '#ff6b8a');
         case 3:
-          return _context36.a(2);
+          return _context38.a(2);
       }
-    }, _callee35, null, [[0, 2]]);
+    }, _callee37, null, [[0, 2]]);
   }));
   return _buyMarketItem.apply(this, arguments);
 }
@@ -3996,13 +4064,13 @@ function useBreach(_x12, _x13) {
   return _useBreach.apply(this, arguments);
 }
 function _useBreach() {
-  _useBreach = _asyncToGenerator(_regenerator().m(function _callee36(userId, name) {
-    var _r8, got, _t35;
-    return _regenerator().w(function (_context37) {
-      while (1) switch (_context37.p = _context37.n) {
+  _useBreach = _asyncToGenerator(_regenerator().m(function _callee38(userId, name) {
+    var _r8, got, _t36;
+    return _regenerator().w(function (_context39) {
+      while (1) switch (_context39.p = _context39.n) {
         case 0:
-          _context37.p = 0;
-          _context37.n = 1;
+          _context39.p = 0;
+          _context39.n = 1;
           return api('/breach', {
             method: 'POST',
             body: JSON.stringify({
@@ -4010,7 +4078,7 @@ function _useBreach() {
             })
           });
         case 1:
-          _r8 = _context37.v;
+          _r8 = _context39.v;
           state = _r8.state;
           got = [];
           if (_r8.stolen.item) got.push(itemDisplayName(makeKey(_r8.stolen.item.name, _r8.stolen.item.mutation ? MUT_BY_ID[_r8.stolen.item.mutation] || null : null)) + ' x' + _r8.stolen.item.qty);
@@ -4019,16 +4087,16 @@ function _useBreach() {
           toast('BREACH SUCCESS', 'Raided ' + name + (got.length ? " \u2014 took " + got.join(' + ') : " \u2014 they were flat broke"), null, '#ff6b8a');
           renderVault();
           renderBreachTargets();
-          _context37.n = 3;
+          _context39.n = 3;
           break;
         case 2:
-          _context37.p = 2;
-          _t35 = _context37.v;
-          toast('OOPS', _t35.message, null, '#ff6b8a');
+          _context39.p = 2;
+          _t36 = _context39.v;
+          toast('OOPS', _t36.message, null, '#ff6b8a');
         case 3:
-          return _context37.a(2);
+          return _context39.a(2);
       }
-    }, _callee36, null, [[0, 2]]);
+    }, _callee38, null, [[0, 2]]);
   }));
   return _useBreach.apply(this, arguments);
 }
@@ -4049,31 +4117,31 @@ function loadLeaders() {
   return _loadLeaders.apply(this, arguments);
 }
 function _loadLeaders() {
-  _loadLeaders = _asyncToGenerator(_regenerator().m(function _callee37() {
-    var list, _yield$api2, leaders, total, _t36;
-    return _regenerator().w(function (_context38) {
-      while (1) switch (_context38.p = _context38.n) {
+  _loadLeaders = _asyncToGenerator(_regenerator().m(function _callee39() {
+    var list, _yield$api2, leaders, total, _t37;
+    return _regenerator().w(function (_context40) {
+      while (1) switch (_context40.p = _context40.n) {
         case 0:
           list = $('leaderList');
           list.innerHTML = '<li class="empty">Loading leaderboard...</li>';
-          _context38.p = 1;
-          _context38.n = 2;
+          _context40.p = 1;
+          _context40.n = 2;
           return api('/leaderboard');
         case 2:
-          _yield$api2 = _context38.v;
+          _yield$api2 = _context40.v;
           leaders = _yield$api2.leaders;
           total = _yield$api2.total;
           renderLeaders(leaders, total);
-          _context38.n = 4;
+          _context40.n = 4;
           break;
         case 3:
-          _context38.p = 3;
-          _t36 = _context38.v;
-          list.innerHTML = '<li class="empty">' + esc(_t36.message) + '</li>';
+          _context40.p = 3;
+          _t37 = _context40.v;
+          list.innerHTML = '<li class="empty">' + esc(_t37.message) + '</li>';
         case 4:
-          return _context38.a(2);
+          return _context40.a(2);
       }
-    }, _callee37, null, [[1, 3]]);
+    }, _callee39, null, [[1, 3]]);
   }));
   return _loadLeaders.apply(this, arguments);
 }
@@ -4157,35 +4225,35 @@ function loadBazaar() {
   return _loadBazaar.apply(this, arguments);
 }
 function _loadBazaar() {
-  _loadBazaar = _asyncToGenerator(_regenerator().m(function _callee38() {
-    var list, _yield$api3, listings, filtered, _iterator16, _step16, _loop10, _t37, _t38;
-    return _regenerator().w(function (_context40) {
-      while (1) switch (_context40.p = _context40.n) {
+  _loadBazaar = _asyncToGenerator(_regenerator().m(function _callee40() {
+    var list, _yield$api3, listings, filtered, _iterator16, _step16, _loop10, _t38, _t39;
+    return _regenerator().w(function (_context42) {
+      while (1) switch (_context42.p = _context42.n) {
         case 0:
           list = $('browseList');
           initBazaarFilters();
           list.innerHTML = '<li class="empty">Loading bazaar...</li>';
-          _context40.p = 1;
-          _context40.n = 2;
+          _context42.p = 1;
+          _context42.n = 2;
           return api('/bazaar' + (bazaarQuery ? '?q=' + encodeURIComponent(bazaarQuery) : ''));
         case 2:
-          _yield$api3 = _context40.v;
+          _yield$api3 = _context42.v;
           listings = _yield$api3.listings;
           filtered = bazaarFiltered(listings);
           if (filtered.length) {
-            _context40.n = 3;
+            _context42.n = 3;
             break;
           }
           list.innerHTML = '<li class="empty">No listings match. Try a different search.</li>';
-          return _context40.a(2);
+          return _context42.a(2);
         case 3:
           list.innerHTML = '';
           _iterator16 = _createForOfIteratorHelper(filtered);
-          _context40.p = 4;
+          _context42.p = 4;
           _loop10 = _regenerator().m(function _loop10() {
             var l, rar, mut, nameHtml, li;
-            return _regenerator().w(function (_context39) {
-              while (1) switch (_context39.n) {
+            return _regenerator().w(function (_context41) {
+              while (1) switch (_context41.n) {
                 case 0:
                   l = _step16.value;
                   rar = rarityFor(l.itemName);
@@ -4201,42 +4269,42 @@ function _loadBazaar() {
                   });
                   list.appendChild(li);
                 case 1:
-                  return _context39.a(2);
+                  return _context41.a(2);
               }
             }, _loop10);
           });
           _iterator16.s();
         case 5:
           if ((_step16 = _iterator16.n()).done) {
-            _context40.n = 7;
+            _context42.n = 7;
             break;
           }
-          return _context40.d(_regeneratorValues(_loop10()), 6);
+          return _context42.d(_regeneratorValues(_loop10()), 6);
         case 6:
-          _context40.n = 5;
+          _context42.n = 5;
           break;
         case 7:
-          _context40.n = 9;
+          _context42.n = 9;
           break;
         case 8:
-          _context40.p = 8;
-          _t37 = _context40.v;
-          _iterator16.e(_t37);
+          _context42.p = 8;
+          _t38 = _context42.v;
+          _iterator16.e(_t38);
         case 9:
-          _context40.p = 9;
+          _context42.p = 9;
           _iterator16.f();
-          return _context40.f(9);
+          return _context42.f(9);
         case 10:
-          _context40.n = 12;
+          _context42.n = 12;
           break;
         case 11:
-          _context40.p = 11;
-          _t38 = _context40.v;
-          list.innerHTML = '<li class="empty">' + esc(_t38.message) + '</li>';
+          _context42.p = 11;
+          _t39 = _context42.v;
+          list.innerHTML = '<li class="empty">' + esc(_t39.message) + '</li>';
         case 12:
-          return _context40.a(2);
+          return _context42.a(2);
       }
-    }, _callee38, null, [[4, 8, 9, 10], [1, 11]]);
+    }, _callee40, null, [[4, 8, 9, 10], [1, 11]]);
   }));
   return _loadBazaar.apply(this, arguments);
 }
@@ -4244,34 +4312,34 @@ function buyListing(_x14) {
   return _buyListing.apply(this, arguments);
 }
 function _buyListing() {
-  _buyListing = _asyncToGenerator(_regenerator().m(function _callee39(id) {
-    var _r9, _t39;
-    return _regenerator().w(function (_context41) {
-      while (1) switch (_context41.p = _context41.n) {
+  _buyListing = _asyncToGenerator(_regenerator().m(function _callee41(id) {
+    var _r9, _t40;
+    return _regenerator().w(function (_context43) {
+      while (1) switch (_context43.p = _context43.n) {
         case 0:
-          _context41.p = 0;
-          _context41.n = 1;
+          _context43.p = 0;
+          _context43.n = 1;
           return api('/bazaar/' + id + '/buy', {
             method: 'POST'
           });
         case 1:
-          _r9 = _context41.v;
+          _r9 = _context43.v;
           state = _r9.state;
           sfxBuy();
           toast('PURCHASE', 'Item added to your vault', null, '#7bdc78');
           if (_r9.newAch && _r9.newAch.length) showNewAch(_r9.newAch);
           renderVault();
           loadBazaar();
-          _context41.n = 3;
+          _context43.n = 3;
           break;
         case 2:
-          _context41.p = 2;
-          _t39 = _context41.v;
-          toast('OOPS', _t39.message, null, '#ff6b8a');
+          _context43.p = 2;
+          _t40 = _context43.v;
+          toast('OOPS', _t40.message, null, '#ff6b8a');
         case 3:
-          return _context41.a(2);
+          return _context43.a(2);
       }
-    }, _callee39, null, [[0, 2]]);
+    }, _callee41, null, [[0, 2]]);
   }));
   return _buyListing.apply(this, arguments);
 }
@@ -4279,32 +4347,32 @@ function cancelListing(_x15) {
   return _cancelListing.apply(this, arguments);
 }
 function _cancelListing() {
-  _cancelListing = _asyncToGenerator(_regenerator().m(function _callee40(id) {
-    var _r0, _t40;
-    return _regenerator().w(function (_context42) {
-      while (1) switch (_context42.p = _context42.n) {
+  _cancelListing = _asyncToGenerator(_regenerator().m(function _callee42(id) {
+    var _r0, _t41;
+    return _regenerator().w(function (_context44) {
+      while (1) switch (_context44.p = _context44.n) {
         case 0:
-          _context42.p = 0;
-          _context42.n = 1;
+          _context44.p = 0;
+          _context44.n = 1;
           return api('/bazaar/' + id, {
             method: 'DELETE'
           });
         case 1:
-          _r0 = _context42.v;
+          _r0 = _context44.v;
           state = _r0.state;
           toast('CANCELLED', 'Item returned to your vault', null, '#ffb648');
           renderVault();
           loadBazaar();
-          _context42.n = 3;
+          _context44.n = 3;
           break;
         case 2:
-          _context42.p = 2;
-          _t40 = _context42.v;
-          toast('OOPS', _t40.message, null, '#ff6b8a');
+          _context44.p = 2;
+          _t41 = _context44.v;
+          toast('OOPS', _t41.message, null, '#ff6b8a');
         case 3:
-          return _context42.a(2);
+          return _context44.a(2);
       }
-    }, _callee40, null, [[0, 2]]);
+    }, _callee42, null, [[0, 2]]);
   }));
   return _cancelListing.apply(this, arguments);
 }
@@ -4348,13 +4416,13 @@ function listItem(_x16, _x17, _x18, _x19) {
   return _listItem.apply(this, arguments);
 }
 function _listItem() {
-  _listItem = _asyncToGenerator(_regenerator().m(function _callee41(itemKey, rar, quantity, price) {
-    var _r1, _t41;
-    return _regenerator().w(function (_context43) {
-      while (1) switch (_context43.p = _context43.n) {
+  _listItem = _asyncToGenerator(_regenerator().m(function _callee43(itemKey, rar, quantity, price) {
+    var _r1, _t42;
+    return _regenerator().w(function (_context45) {
+      while (1) switch (_context45.p = _context45.n) {
         case 0:
-          _context43.p = 0;
-          _context43.n = 1;
+          _context45.p = 0;
+          _context45.n = 1;
           return api('/bazaar', {
             method: 'POST',
             body: JSON.stringify({
@@ -4365,23 +4433,23 @@ function _listItem() {
             })
           });
         case 1:
-          _r1 = _context43.v;
+          _r1 = _context45.v;
           state = _r1.state;
           sfxBuy();
           toast('LISTED', baseName(itemKey) + ' x' + quantity + ' for $' + fmt(price), null, '#ffb648');
           renderVault();
           loadBazaar();
           document.querySelector('.tab[data-btab="browse"]').click();
-          _context43.n = 3;
+          _context45.n = 3;
           break;
         case 2:
-          _context43.p = 2;
-          _t41 = _context43.v;
-          toast('OOPS', _t41.message, null, '#ff6b8a');
+          _context45.p = 2;
+          _t42 = _context45.v;
+          toast('OOPS', _t42.message, null, '#ff6b8a');
         case 3:
-          return _context43.a(2);
+          return _context45.a(2);
       }
-    }, _callee41, null, [[0, 2]]);
+    }, _callee43, null, [[0, 2]]);
   }));
   return _listItem.apply(this, arguments);
 }
@@ -4475,58 +4543,58 @@ function loadOnline() {
   return _loadOnline.apply(this, arguments);
 }
 function _loadOnline() {
-  _loadOnline = _asyncToGenerator(_regenerator().m(function _callee43() {
-    var _r10, _list, _iterator17, _step17, u, li, _list2, _t43, _t44;
-    return _regenerator().w(function (_context45) {
-      while (1) switch (_context45.p = _context45.n) {
+  _loadOnline = _asyncToGenerator(_regenerator().m(function _callee45() {
+    var _r10, _list, _iterator17, _step17, u, li, _list2, _t44, _t45;
+    return _regenerator().w(function (_context47) {
+      while (1) switch (_context47.p = _context47.n) {
         case 0:
-          _context45.p = 0;
-          _context45.n = 1;
+          _context47.p = 0;
+          _context47.n = 1;
           return api('/online');
         case 1:
-          _r10 = _context45.v;
+          _r10 = _context47.v;
           _list = $('onlineList');
           if (_list) {
-            _context45.n = 2;
+            _context47.n = 2;
             break;
           }
-          return _context45.a(2);
+          return _context47.a(2);
         case 2:
           if (!(!_r10 || !_r10.online)) {
-            _context45.n = 3;
+            _context47.n = 3;
             break;
           }
           _list.innerHTML = '<li class="empty">No online keepers</li>';
-          return _context45.a(2);
+          return _context47.a(2);
         case 3:
           _list.innerHTML = '';
           _iterator17 = _createForOfIteratorHelper(_r10.online);
-          _context45.p = 4;
+          _context47.p = 4;
           _iterator17.s();
         case 5:
           if ((_step17 = _iterator17.n()).done) {
-            _context45.n = 8;
+            _context47.n = 8;
             break;
           }
           u = _step17.value;
           if (!(u.id === me.id)) {
-            _context45.n = 6;
+            _context47.n = 6;
             break;
           }
-          return _context45.a(3, 7);
+          return _context47.a(3, 7);
         case 6:
           li = document.createElement('li');
           li.innerHTML = '<span class="name">' + esc(u.username) + '</span>' + '<button class="mini-btn" data-trade-user="' + u.id + '" data-trade-name="' + esc(u.username) + '">Request Trade</button>';
           li.querySelector('[data-trade-user]').addEventListener('click', function () {
-            var _ref16 = _asyncToGenerator(_regenerator().m(function _callee42(e) {
-              var userId, username, _t42;
-              return _regenerator().w(function (_context44) {
-                while (1) switch (_context44.p = _context44.n) {
+            var _ref16 = _asyncToGenerator(_regenerator().m(function _callee44(e) {
+              var userId, username, _t43;
+              return _regenerator().w(function (_context46) {
+                while (1) switch (_context46.p = _context46.n) {
                   case 0:
                     userId = parseInt(e.target.dataset.tradeUser, 10);
                     username = e.target.dataset.tradeName;
-                    _context44.p = 1;
-                    _context44.n = 2;
+                    _context46.p = 1;
+                    _context46.n = 2;
                     return api('/trade/request', {
                       method: 'POST',
                       body: JSON.stringify({
@@ -4535,16 +4603,16 @@ function _loadOnline() {
                     });
                   case 2:
                     toast('REQUEST SENT', 'Waiting for ' + username + ' to accept', null, '#4fd1ff');
-                    _context44.n = 4;
+                    _context46.n = 4;
                     break;
                   case 3:
-                    _context44.p = 3;
-                    _t42 = _context44.v;
-                    toast('OOPS', _t42.message, null, '#ff6b8a');
+                    _context46.p = 3;
+                    _t43 = _context46.v;
+                    toast('OOPS', _t43.message, null, '#ff6b8a');
                   case 4:
-                    return _context44.a(2);
+                    return _context46.a(2);
                 }
-              }, _callee42, null, [[1, 3]]);
+              }, _callee44, null, [[1, 3]]);
             }));
             return function (_x36) {
               return _ref16.apply(this, arguments);
@@ -4552,31 +4620,31 @@ function _loadOnline() {
           }());
           _list.appendChild(li);
         case 7:
-          _context45.n = 5;
+          _context47.n = 5;
           break;
         case 8:
-          _context45.n = 10;
+          _context47.n = 10;
           break;
         case 9:
-          _context45.p = 9;
-          _t43 = _context45.v;
-          _iterator17.e(_t43);
+          _context47.p = 9;
+          _t44 = _context47.v;
+          _iterator17.e(_t44);
         case 10:
-          _context45.p = 10;
+          _context47.p = 10;
           _iterator17.f();
-          return _context45.f(10);
+          return _context47.f(10);
         case 11:
-          _context45.n = 13;
+          _context47.n = 13;
           break;
         case 12:
-          _context45.p = 12;
-          _t44 = _context45.v;
+          _context47.p = 12;
+          _t45 = _context47.v;
           _list2 = $('onlineList');
           if (_list2) _list2.innerHTML = '<li class="empty">Could not load online keepers</li>';
         case 13:
-          return _context45.a(2);
+          return _context47.a(2);
       }
-    }, _callee43, null, [[4, 9, 10, 11], [0, 12]]);
+    }, _callee45, null, [[4, 9, 10, 11], [0, 12]]);
   }));
   return _loadOnline.apply(this, arguments);
 }
@@ -4956,17 +5024,17 @@ function wzRenderMenu() {
   return _wzRenderMenu.apply(this, arguments);
 }
 function _wzRenderMenu() {
-  _wzRenderMenu = _asyncToGenerator(_regenerator().m(function _callee44() {
-    var _r11, _t45;
-    return _regenerator().w(function (_context46) {
-      while (1) switch (_context46.p = _context46.n) {
+  _wzRenderMenu = _asyncToGenerator(_regenerator().m(function _callee46() {
+    var _r11, _t46;
+    return _regenerator().w(function (_context48) {
+      while (1) switch (_context48.p = _context48.n) {
         case 0:
           $('wzQueueBtn').textContent = wzQueued ? 'LEAVE QUEUE' : 'FIND MATCH';
-          _context46.p = 1;
-          _context46.n = 2;
+          _context48.p = 1;
+          _context48.n = 2;
           return api('/warzone');
         case 2:
-          _r11 = _context46.v;
+          _r11 = _context48.v;
           wzQueued = !!_r11.queued;
           $('wzStats').textContent = _r11.stats.wins + ' / ' + _r11.stats.losses;
           $('wzMoneyWon').textContent = '$' + fmt(_r11.stats.moneyWon);
@@ -4975,15 +5043,15 @@ function _wzRenderMenu() {
             closeAllModals();
             wzEnterArena(_r11.activeMatch, _r11.activeMatch.state === 'fighting' ? 'fighting' : 'lobby');
           }
-          _context46.n = 4;
+          _context48.n = 4;
           break;
         case 3:
-          _context46.p = 3;
-          _t45 = _context46.v;
+          _context48.p = 3;
+          _t46 = _context48.v;
         case 4:
-          return _context46.a(2);
+          return _context48.a(2);
       }
-    }, _callee44, null, [[1, 3]]);
+    }, _callee46, null, [[1, 3]]);
   }));
   return _wzRenderMenu.apply(this, arguments);
 }
@@ -4991,41 +5059,41 @@ function wzRenderOnline() {
   return _wzRenderOnline.apply(this, arguments);
 }
 function _wzRenderOnline() {
-  _wzRenderOnline = _asyncToGenerator(_regenerator().m(function _callee48() {
-    var list, _r12, users, _iterator18, _step18, _loop11, pending, _iterator19, _step19, _loop12, _t49, _t50, _t51;
-    return _regenerator().w(function (_context52) {
-      while (1) switch (_context52.p = _context52.n) {
+  _wzRenderOnline = _asyncToGenerator(_regenerator().m(function _callee50() {
+    var list, _r12, users, _iterator18, _step18, _loop11, pending, _iterator19, _step19, _loop12, _t50, _t51, _t52;
+    return _regenerator().w(function (_context54) {
+      while (1) switch (_context54.p = _context54.n) {
         case 0:
           list = $('wzOnlineList');
           if (list) {
-            _context52.n = 1;
+            _context54.n = 1;
             break;
           }
-          return _context52.a(2);
+          return _context54.a(2);
         case 1:
-          _context52.p = 1;
-          _context52.n = 2;
+          _context54.p = 1;
+          _context54.n = 2;
           return api('/online');
         case 2:
-          _r12 = _context52.v;
+          _r12 = _context54.v;
           list.innerHTML = '';
           users = (_r12.online || []).filter(function (u) {
             return u.id !== me.id;
           });
           if (users.length) {
-            _context52.n = 3;
+            _context54.n = 3;
             break;
           }
           list.innerHTML = '<div class="wz-empty">No other players online</div>';
-          _context52.n = 10;
+          _context54.n = 10;
           break;
         case 3:
           _iterator18 = _createForOfIteratorHelper(users);
-          _context52.p = 4;
+          _context54.p = 4;
           _loop11 = _regenerator().m(function _loop11() {
             var u, row, name, btn;
-            return _regenerator().w(function (_context48) {
-              while (1) switch (_context48.n) {
+            return _regenerator().w(function (_context50) {
+              while (1) switch (_context50.n) {
                 case 0:
                   u = _step18.value;
                   row = document.createElement('div');
@@ -5035,13 +5103,13 @@ function _wzRenderOnline() {
                   btn = document.createElement('button');
                   btn.className = 'mini-btn';
                   btn.textContent = 'CHALLENGE';
-                  btn.addEventListener('click', _asyncToGenerator(_regenerator().m(function _callee45() {
-                    var _t46;
-                    return _regenerator().w(function (_context47) {
-                      while (1) switch (_context47.p = _context47.n) {
+                  btn.addEventListener('click', _asyncToGenerator(_regenerator().m(function _callee47() {
+                    var _t47;
+                    return _regenerator().w(function (_context49) {
+                      while (1) switch (_context49.p = _context49.n) {
                         case 0:
-                          _context47.p = 0;
-                          _context47.n = 1;
+                          _context49.p = 0;
+                          _context49.n = 1;
                           return api('/warzone/challenge', {
                             method: 'POST',
                             body: JSON.stringify({
@@ -5050,73 +5118,73 @@ function _wzRenderOnline() {
                           });
                         case 1:
                           toast('WARZONE', 'Challenge sent to ' + u.username, null, '#ffb648');
-                          _context47.n = 3;
+                          _context49.n = 3;
                           break;
                         case 2:
-                          _context47.p = 2;
-                          _t46 = _context47.v;
-                          toast('OOPS', _t46.message, null, '#ff6b8a');
+                          _context49.p = 2;
+                          _t47 = _context49.v;
+                          toast('OOPS', _t47.message, null, '#ff6b8a');
                         case 3:
-                          return _context47.a(2);
+                          return _context49.a(2);
                       }
-                    }, _callee45, null, [[0, 2]]);
+                    }, _callee47, null, [[0, 2]]);
                   })));
                   row.appendChild(name);
                   row.appendChild(btn);
                   list.appendChild(row);
                 case 1:
-                  return _context48.a(2);
+                  return _context50.a(2);
               }
             }, _loop11);
           });
           _iterator18.s();
         case 5:
           if ((_step18 = _iterator18.n()).done) {
-            _context52.n = 7;
+            _context54.n = 7;
             break;
           }
-          return _context52.d(_regeneratorValues(_loop11()), 6);
+          return _context54.d(_regeneratorValues(_loop11()), 6);
         case 6:
-          _context52.n = 5;
+          _context54.n = 5;
           break;
         case 7:
-          _context52.n = 9;
+          _context54.n = 9;
           break;
         case 8:
-          _context52.p = 8;
-          _t49 = _context52.v;
-          _iterator18.e(_t49);
+          _context54.p = 8;
+          _t50 = _context54.v;
+          _iterator18.e(_t50);
         case 9:
-          _context52.p = 9;
+          _context54.p = 9;
           _iterator18.f();
-          return _context52.f(9);
+          return _context54.f(9);
         case 10:
-          _context52.n = 12;
+          _context54.n = 12;
           break;
         case 11:
-          _context52.p = 11;
-          _t50 = _context52.v;
+          _context54.p = 11;
+          _t51 = _context54.v;
         case 12:
           pending = $('wzPending');
           if (!pending) {
-            _context52.n = 20;
+            _context54.n = 20;
             break;
           }
           pending.innerHTML = '';
           if (wzChallenges.length) {
-            _context52.n = 13;
+            _context54.n = 13;
             break;
           }
           pending.textContent = 'No pending challenges.';
-          _context52.n = 20;
+          _context54.n = 20;
           break;
         case 13:
           _iterator19 = _createForOfIteratorHelper(wzChallenges);
-          _context52.p = 14;
+          _context54.p = 14;
           _loop12 = _regenerator().m(function _loop12() {
             var c, row, label, btns, accept, decline;
-            return _regenerator().w(function (_context51) {
-              while (1) switch (_context51.n) {
+            return _regenerator().w(function (_context53) {
+              while (1) switch (_context53.n) {
                 case 0:
                   c = _step19.value;
                   row = document.createElement('div');
@@ -5127,18 +5195,18 @@ function _wzRenderOnline() {
                   accept = document.createElement('button');
                   accept.className = 'mini-btn';
                   accept.textContent = 'ACCEPT';
-                  accept.addEventListener('click', _asyncToGenerator(_regenerator().m(function _callee46() {
-                    var _r13, _t47;
-                    return _regenerator().w(function (_context49) {
-                      while (1) switch (_context49.p = _context49.n) {
+                  accept.addEventListener('click', _asyncToGenerator(_regenerator().m(function _callee48() {
+                    var _r13, _t48;
+                    return _regenerator().w(function (_context51) {
+                      while (1) switch (_context51.p = _context51.n) {
                         case 0:
-                          _context49.p = 0;
-                          _context49.n = 1;
+                          _context51.p = 0;
+                          _context51.n = 1;
                           return api('/warzone/challenge/' + c.id + '/accept', {
                             method: 'POST'
                           });
                         case 1:
-                          _r13 = _context49.v;
+                          _r13 = _context51.v;
                           wzChallenges = wzChallenges.filter(function (x) {
                             return x.id !== c.id;
                           });
@@ -5150,27 +5218,27 @@ function _wzRenderOnline() {
                               username: _r13.opponentName
                             }
                           }, 'lobby');
-                          _context49.n = 3;
+                          _context51.n = 3;
                           break;
                         case 2:
-                          _context49.p = 2;
-                          _t47 = _context49.v;
-                          toast('OOPS', _t47.message, null, '#ff6b8a');
+                          _context51.p = 2;
+                          _t48 = _context51.v;
+                          toast('OOPS', _t48.message, null, '#ff6b8a');
                         case 3:
-                          return _context49.a(2);
+                          return _context51.a(2);
                       }
-                    }, _callee46, null, [[0, 2]]);
+                    }, _callee48, null, [[0, 2]]);
                   })));
                   decline = document.createElement('button');
                   decline.className = 'mini-btn ghost';
                   decline.textContent = 'DECLINE';
-                  decline.addEventListener('click', _asyncToGenerator(_regenerator().m(function _callee47() {
-                    var _t48;
-                    return _regenerator().w(function (_context50) {
-                      while (1) switch (_context50.p = _context50.n) {
+                  decline.addEventListener('click', _asyncToGenerator(_regenerator().m(function _callee49() {
+                    var _t49;
+                    return _regenerator().w(function (_context52) {
+                      while (1) switch (_context52.p = _context52.n) {
                         case 0:
-                          _context50.p = 0;
-                          _context50.n = 1;
+                          _context52.p = 0;
+                          _context52.n = 1;
                           return api('/warzone/challenge/' + c.id + '/decline', {
                             method: 'POST'
                           });
@@ -5179,15 +5247,15 @@ function _wzRenderOnline() {
                             return x.id !== c.id;
                           });
                           wzRenderOnline();
-                          _context50.n = 3;
+                          _context52.n = 3;
                           break;
                         case 2:
-                          _context50.p = 2;
-                          _t48 = _context50.v;
+                          _context52.p = 2;
+                          _t49 = _context52.v;
                         case 3:
-                          return _context50.a(2);
+                          return _context52.a(2);
                       }
-                    }, _callee47, null, [[0, 2]]);
+                    }, _callee49, null, [[0, 2]]);
                   })));
                   btns.appendChild(accept);
                   btns.appendChild(decline);
@@ -5195,35 +5263,35 @@ function _wzRenderOnline() {
                   row.appendChild(btns);
                   pending.appendChild(row);
                 case 1:
-                  return _context51.a(2);
+                  return _context53.a(2);
               }
             }, _loop12);
           });
           _iterator19.s();
         case 15:
           if ((_step19 = _iterator19.n()).done) {
-            _context52.n = 17;
+            _context54.n = 17;
             break;
           }
-          return _context52.d(_regeneratorValues(_loop12()), 16);
+          return _context54.d(_regeneratorValues(_loop12()), 16);
         case 16:
-          _context52.n = 15;
+          _context54.n = 15;
           break;
         case 17:
-          _context52.n = 19;
+          _context54.n = 19;
           break;
         case 18:
-          _context52.p = 18;
-          _t51 = _context52.v;
-          _iterator19.e(_t51);
+          _context54.p = 18;
+          _t52 = _context54.v;
+          _iterator19.e(_t52);
         case 19:
-          _context52.p = 19;
+          _context54.p = 19;
           _iterator19.f();
-          return _context52.f(19);
+          return _context54.f(19);
         case 20:
-          return _context52.a(2);
+          return _context54.a(2);
       }
-    }, _callee48, null, [[14, 18, 19, 20], [4, 8, 9, 10], [1, 11]]);
+    }, _callee50, null, [[14, 18, 19, 20], [4, 8, 9, 10], [1, 11]]);
   }));
   return _wzRenderOnline.apply(this, arguments);
 }
@@ -5231,30 +5299,30 @@ function wzRenderHistory() {
   return _wzRenderHistory.apply(this, arguments);
 }
 function _wzRenderHistory() {
-  _wzRenderHistory = _asyncToGenerator(_regenerator().m(function _callee49() {
-    var list, _r14, _iterator20, _step20, h, row, label, left, right, _t52;
-    return _regenerator().w(function (_context53) {
-      while (1) switch (_context53.p = _context53.n) {
+  _wzRenderHistory = _asyncToGenerator(_regenerator().m(function _callee51() {
+    var list, _r14, _iterator20, _step20, h, row, label, left, right, _t53;
+    return _regenerator().w(function (_context55) {
+      while (1) switch (_context55.p = _context55.n) {
         case 0:
           list = $('wzHistoryList');
           if (list) {
-            _context53.n = 1;
+            _context55.n = 1;
             break;
           }
-          return _context53.a(2);
+          return _context55.a(2);
         case 1:
-          _context53.p = 1;
-          _context53.n = 2;
+          _context55.p = 1;
+          _context55.n = 2;
           return api('/warzone');
         case 2:
-          _r14 = _context53.v;
+          _r14 = _context55.v;
           list.innerHTML = '';
           if (_r14.history.length) {
-            _context53.n = 3;
+            _context55.n = 3;
             break;
           }
           list.innerHTML = '<div class="wz-empty">No duels yet. Enter the arena to make history.</div>';
-          return _context53.a(2);
+          return _context55.a(2);
         case 3:
           _iterator20 = _createForOfIteratorHelper(_r14.history);
           try {
@@ -5276,15 +5344,15 @@ function _wzRenderHistory() {
           } finally {
             _iterator20.f();
           }
-          _context53.n = 5;
+          _context55.n = 5;
           break;
         case 4:
-          _context53.p = 4;
-          _t52 = _context53.v;
+          _context55.p = 4;
+          _t53 = _context55.v;
         case 5:
-          return _context53.a(2);
+          return _context55.a(2);
       }
-    }, _callee49, null, [[1, 4]]);
+    }, _callee51, null, [[1, 4]]);
   }));
   return _wzRenderHistory.apply(this, arguments);
 }
@@ -5565,34 +5633,34 @@ function wzLeaveLobby() {
   return _wzLeaveLobby.apply(this, arguments);
 }
 function _wzLeaveLobby() {
-  _wzLeaveLobby = _asyncToGenerator(_regenerator().m(function _callee50() {
-    var _t53;
-    return _regenerator().w(function (_context54) {
-      while (1) switch (_context54.p = _context54.n) {
+  _wzLeaveLobby = _asyncToGenerator(_regenerator().m(function _callee52() {
+    var _t54;
+    return _regenerator().w(function (_context56) {
+      while (1) switch (_context56.p = _context56.n) {
         case 0:
           if (arena) {
-            _context54.n = 1;
+            _context56.n = 1;
             break;
           }
-          return _context54.a(2);
+          return _context56.a(2);
         case 1:
-          _context54.p = 1;
-          _context54.n = 2;
+          _context56.p = 1;
+          _context56.n = 2;
           return api('/warzone/' + arena.matchId + '/cancel', {
             method: 'POST'
           });
         case 2:
-          _context54.n = 4;
+          _context56.n = 4;
           break;
         case 3:
-          _context54.p = 3;
-          _t53 = _context54.v;
+          _context56.p = 3;
+          _t54 = _context56.v;
         case 4:
           wzExitArena();
         case 5:
-          return _context54.a(2);
+          return _context56.a(2);
       }
-    }, _callee50, null, [[1, 3]]);
+    }, _callee52, null, [[1, 3]]);
   }));
   return _wzLeaveLobby.apply(this, arguments);
 }
@@ -5882,48 +5950,48 @@ function renderQuests() {
   return _renderQuests.apply(this, arguments);
 }
 function _renderQuests() {
-  _renderQuests = _asyncToGenerator(_regenerator().m(function _callee51() {
-    var list, data, _iterator21, _step21, _loop13, _t54, _t55;
-    return _regenerator().w(function (_context56) {
-      while (1) switch (_context56.p = _context56.n) {
+  _renderQuests = _asyncToGenerator(_regenerator().m(function _callee53() {
+    var list, data, _iterator21, _step21, _loop13, _t55, _t56;
+    return _regenerator().w(function (_context58) {
+      while (1) switch (_context58.p = _context58.n) {
         case 0:
           list = $('questList');
           if (list) {
-            _context56.n = 1;
+            _context58.n = 1;
             break;
           }
-          return _context56.a(2);
+          return _context58.a(2);
         case 1:
           list.innerHTML = '<li class="empty">Loading quests...</li>';
           data = null;
-          _context56.p = 2;
-          _context56.n = 3;
+          _context58.p = 2;
+          _context58.n = 3;
           return api('/daily');
         case 3:
-          data = _context56.v;
-          _context56.n = 5;
+          data = _context58.v;
+          _context58.n = 5;
           break;
         case 4:
-          _context56.p = 4;
-          _t54 = _context56.v;
+          _context58.p = 4;
+          _t55 = _context58.v;
           data = dailyData;
         case 5:
           if (data) {
-            _context56.n = 6;
+            _context58.n = 6;
             break;
           }
           list.innerHTML = '<li class="empty">Could not load quests.</li>';
-          return _context56.a(2);
+          return _context58.a(2);
         case 6:
           dailyData = data;
           $('questInfo').textContent = (data.claimed || []).length + ' / ' + (data.quests || []).length + ' claimed';
           list.innerHTML = '';
           _iterator21 = _createForOfIteratorHelper(data.quests || []);
-          _context56.p = 7;
+          _context58.p = 7;
           _loop13 = _regenerator().m(function _loop13() {
             var q, prog, done, claimed, pct, li, btn;
-            return _regenerator().w(function (_context55) {
-              while (1) switch (_context55.n) {
+            return _regenerator().w(function (_context57) {
+              while (1) switch (_context57.n) {
                 case 0:
                   q = _step21.value;
                   prog = Number((data.prog || {})[q.id] || 0);
@@ -5943,35 +6011,35 @@ function _renderQuests() {
                   li.appendChild(btn);
                   list.appendChild(li);
                 case 1:
-                  return _context55.a(2);
+                  return _context57.a(2);
               }
             }, _loop13);
           });
           _iterator21.s();
         case 8:
           if ((_step21 = _iterator21.n()).done) {
-            _context56.n = 10;
+            _context58.n = 10;
             break;
           }
-          return _context56.d(_regeneratorValues(_loop13()), 9);
+          return _context58.d(_regeneratorValues(_loop13()), 9);
         case 9:
-          _context56.n = 8;
+          _context58.n = 8;
           break;
         case 10:
-          _context56.n = 12;
+          _context58.n = 12;
           break;
         case 11:
-          _context56.p = 11;
-          _t55 = _context56.v;
-          _iterator21.e(_t55);
+          _context58.p = 11;
+          _t56 = _context58.v;
+          _iterator21.e(_t56);
         case 12:
-          _context56.p = 12;
+          _context58.p = 12;
           _iterator21.f();
-          return _context56.f(12);
+          return _context58.f(12);
         case 13:
-          return _context56.a(2);
+          return _context58.a(2);
       }
-    }, _callee51, null, [[7, 11, 12, 13], [2, 4]]);
+    }, _callee53, null, [[7, 11, 12, 13], [2, 4]]);
   }));
   return _renderQuests.apply(this, arguments);
 }
@@ -5979,13 +6047,13 @@ function claimQuest(_x20) {
   return _claimQuest.apply(this, arguments);
 }
 function _claimQuest() {
-  _claimQuest = _asyncToGenerator(_regenerator().m(function _callee52(id) {
-    var _r15, _t56;
-    return _regenerator().w(function (_context57) {
-      while (1) switch (_context57.p = _context57.n) {
+  _claimQuest = _asyncToGenerator(_regenerator().m(function _callee54(id) {
+    var _r15, _t57;
+    return _regenerator().w(function (_context59) {
+      while (1) switch (_context59.p = _context59.n) {
         case 0:
-          _context57.p = 0;
-          _context57.n = 1;
+          _context59.p = 0;
+          _context59.n = 1;
           return api('/daily/claim', {
             method: 'POST',
             body: JSON.stringify({
@@ -5993,23 +6061,23 @@ function _claimQuest() {
             })
           });
         case 1:
-          _r15 = _context57.v;
+          _r15 = _context59.v;
           state = _r15.state;
           dailyData = _r15.daily;
           toast('QUEST COMPLETE', 'Reward claimed', '$' + fmt(_r15.reward), '#7bdc78');
           sfxToast();
           renderVault();
           renderQuests();
-          _context57.n = 3;
+          _context59.n = 3;
           break;
         case 2:
-          _context57.p = 2;
-          _t56 = _context57.v;
-          toast('OOPS', _t56.message, null, '#ff6b8a');
+          _context59.p = 2;
+          _t57 = _context59.v;
+          toast('OOPS', _t57.message, null, '#ff6b8a');
         case 3:
-          return _context57.a(2);
+          return _context59.a(2);
       }
-    }, _callee52, null, [[0, 2]]);
+    }, _callee54, null, [[0, 2]]);
   }));
   return _claimQuest.apply(this, arguments);
 }
@@ -6031,39 +6099,39 @@ function refreshBossPayout() {
   return _refreshBossPayout.apply(this, arguments);
 }
 function _refreshBossPayout() {
-  _refreshBossPayout = _asyncToGenerator(_regenerator().m(function _callee53() {
-    var b, _t57;
-    return _regenerator().w(function (_context58) {
-      while (1) switch (_context58.p = _context58.n) {
+  _refreshBossPayout = _asyncToGenerator(_regenerator().m(function _callee55() {
+    var b, _t58;
+    return _regenerator().w(function (_context60) {
+      while (1) switch (_context60.p = _context60.n) {
         case 0:
           if (!(!inGame || !token)) {
-            _context58.n = 1;
+            _context60.n = 1;
             break;
           }
-          return _context58.a(2);
+          return _context60.a(2);
         case 1:
-          _context58.p = 1;
-          _context58.n = 2;
+          _context60.p = 1;
+          _context60.n = 2;
           return api('/boss');
         case 2:
-          b = _context58.v;
+          b = _context60.v;
           if (b) {
-            _context58.n = 3;
+            _context60.n = 3;
             break;
           }
-          return _context58.a(2);
+          return _context60.a(2);
         case 3:
           if (b.boss) onBoss(b.boss);
           setBossYou(b.you);
-          _context58.n = 5;
+          _context60.n = 5;
           break;
         case 4:
-          _context58.p = 4;
-          _t57 = _context58.v;
+          _context60.p = 4;
+          _t58 = _context60.v;
         case 5:
-          return _context58.a(2);
+          return _context60.a(2);
       }
-    }, _callee53, null, [[1, 4]]);
+    }, _callee55, null, [[1, 4]]);
   }));
   return _refreshBossPayout.apply(this, arguments);
 }
@@ -6220,20 +6288,20 @@ function saveNow() {
   return _saveNow.apply(this, arguments);
 }
 function _saveNow() {
-  _saveNow = _asyncToGenerator(_regenerator().m(function _callee54() {
-    var body, _t58;
-    return _regenerator().w(function (_context59) {
-      while (1) switch (_context59.p = _context59.n) {
+  _saveNow = _asyncToGenerator(_regenerator().m(function _callee56() {
+    var body, _t59;
+    return _regenerator().w(function (_context61) {
+      while (1) switch (_context61.p = _context61.n) {
         case 0:
           if (!(!token || !state)) {
-            _context59.n = 1;
+            _context61.n = 1;
             break;
           }
-          return _context59.a(2);
+          return _context61.a(2);
         case 1:
-          _context59.p = 1;
+          _context61.p = 1;
           body = JSON.stringify(payload());
-          _context59.n = 2;
+          _context61.n = 2;
           return fetch('/api/save', {
             method: 'POST',
             headers: {
@@ -6244,15 +6312,15 @@ function _saveNow() {
             keepalive: true
           });
         case 2:
-          _context59.n = 4;
+          _context61.n = 4;
           break;
         case 3:
-          _context59.p = 3;
-          _t58 = _context59.v;
+          _context61.p = 3;
+          _t59 = _context61.v;
         case 4:
-          return _context59.a(2);
+          return _context61.a(2);
       }
-    }, _callee54, null, [[1, 3]]);
+    }, _callee56, null, [[1, 3]]);
   }));
   return _saveNow.apply(this, arguments);
 }
@@ -6346,30 +6414,30 @@ function loadBossLive() {
   return _loadBossLive.apply(this, arguments);
 }
 function _loadBossLive() {
-  _loadBossLive = _asyncToGenerator(_regenerator().m(function _callee55() {
-    var panel, b, boss, html, i, c, _t59;
-    return _regenerator().w(function (_context60) {
-      while (1) switch (_context60.p = _context60.n) {
+  _loadBossLive = _asyncToGenerator(_regenerator().m(function _callee57() {
+    var panel, b, boss, html, i, c, _t60;
+    return _regenerator().w(function (_context62) {
+      while (1) switch (_context62.p = _context62.n) {
         case 0:
           panel = $('bossPanel-live');
           if (panel) {
-            _context60.n = 1;
+            _context62.n = 1;
             break;
           }
-          return _context60.a(2);
+          return _context62.a(2);
         case 1:
           panel.innerHTML = '<div class="empty-note">Loading boss information...</div>';
-          _context60.p = 2;
-          _context60.n = 3;
+          _context62.p = 2;
+          _context62.n = 3;
           return api('/boss');
         case 3:
-          b = _context60.v;
+          b = _context62.v;
           if (b) {
-            _context60.n = 4;
+            _context62.n = 4;
             break;
           }
           panel.innerHTML = '<div class="empty-note">No boss information available.</div>';
-          return _context60.a(2);
+          return _context62.a(2);
         case 4:
           boss = b.boss || null;
           if (boss) onBoss(boss);
@@ -6403,16 +6471,16 @@ function _loadBossLive() {
           }
           html += '</div>';
           panel.innerHTML = html;
-          _context60.n = 6;
+          _context62.n = 6;
           break;
         case 5:
-          _context60.p = 5;
-          _t59 = _context60.v;
-          panel.innerHTML = '<div class="empty-note" style="color:#ff6b8a;">' + esc(_t59.message || 'Could not load boss info') + '</div>';
+          _context62.p = 5;
+          _t60 = _context62.v;
+          panel.innerHTML = '<div class="empty-note" style="color:#ff6b8a;">' + esc(_t60.message || 'Could not load boss info') + '</div>';
         case 6:
-          return _context60.a(2);
+          return _context62.a(2);
       }
-    }, _callee55, null, [[2, 5]]);
+    }, _callee57, null, [[2, 5]]);
   }));
   return _loadBossLive.apply(this, arguments);
 }
@@ -6420,31 +6488,31 @@ function loadBossHistory() {
   return _loadBossHistory.apply(this, arguments);
 }
 function _loadBossHistory() {
-  _loadBossHistory = _asyncToGenerator(_regenerator().m(function _callee56() {
-    var panel, h, rows, html, _t60;
-    return _regenerator().w(function (_context61) {
-      while (1) switch (_context61.p = _context61.n) {
+  _loadBossHistory = _asyncToGenerator(_regenerator().m(function _callee58() {
+    var panel, h, rows, html, _t61;
+    return _regenerator().w(function (_context63) {
+      while (1) switch (_context63.p = _context63.n) {
         case 0:
           panel = $('bossPanel-history');
           if (panel) {
-            _context61.n = 1;
+            _context63.n = 1;
             break;
           }
-          return _context61.a(2);
+          return _context63.a(2);
         case 1:
           panel.innerHTML = '<div class="empty-note">Loading boss history...</div>';
-          _context61.p = 2;
-          _context61.n = 3;
+          _context63.p = 2;
+          _context63.n = 3;
           return api('/boss/history');
         case 3:
-          h = _context61.v;
+          h = _context63.v;
           rows = h && h.history ? h.history : [];
           if (rows.length) {
-            _context61.n = 4;
+            _context63.n = 4;
             break;
           }
           panel.innerHTML = '<div class="empty-note">No defeated bosses yet.</div>';
-          return _context61.a(2);
+          return _context63.a(2);
         case 4:
           html = '<div class="boss-info">';
           html += '<h3 style="font-size:13px; letter-spacing:2px; text-transform:uppercase; color:#9aa2cc; margin:4px 0 12px;">Last 20 Bosses</h3>';
@@ -6457,16 +6525,16 @@ function _loadBossHistory() {
           });
           html += '</ul></div>';
           panel.innerHTML = html;
-          _context61.n = 6;
+          _context63.n = 6;
           break;
         case 5:
-          _context61.p = 5;
-          _t60 = _context61.v;
-          panel.innerHTML = '<div class="empty-note" style="color:#ff6b8a;">' + esc(_t60.message || 'Could not load boss history') + '</div>';
+          _context63.p = 5;
+          _t61 = _context63.v;
+          panel.innerHTML = '<div class="empty-note" style="color:#ff6b8a;">' + esc(_t61.message || 'Could not load boss history') + '</div>';
         case 6:
-          return _context61.a(2);
+          return _context63.a(2);
       }
-    }, _callee56, null, [[2, 5]]);
+    }, _callee58, null, [[2, 5]]);
   }));
   return _loadBossHistory.apply(this, arguments);
 }
@@ -6474,28 +6542,28 @@ function openBossModal() {
   return _openBossModal.apply(this, arguments);
 }
 function _openBossModal() {
-  _openBossModal = _asyncToGenerator(_regenerator().m(function _callee57() {
+  _openBossModal = _asyncToGenerator(_regenerator().m(function _callee59() {
     var content;
-    return _regenerator().w(function (_context62) {
-      while (1) switch (_context62.n) {
+    return _regenerator().w(function (_context64) {
+      while (1) switch (_context64.n) {
         case 0:
           closeAllModals();
           content = $('bossContent');
           if (content) {
-            _context62.n = 1;
+            _context64.n = 1;
             break;
           }
-          return _context62.a(2);
+          return _context64.a(2);
         case 1:
           content.innerHTML = '<div class="tabs">' + '<button class="tab active" data-boss-tab="live" type="button">Live</button>' + '<button class="tab" data-boss-tab="history" type="button">History</button>' + '</div>' + '<div id="bossPanel-live" class="panel active"><div class="empty-note">Loading boss information...</div></div>' + '<div id="bossPanel-history" class="panel"><div class="empty-note">Loading boss history...</div></div>';
           $('bossModal').classList.remove('hidden');
           bindBossTabs();
-          _context62.n = 2;
+          _context64.n = 2;
           return Promise.all([loadBossLive(), loadBossHistory()]);
         case 2:
-          return _context62.a(2);
+          return _context64.a(2);
       }
-    }, _callee57);
+    }, _callee59);
   }));
   return _openBossModal.apply(this, arguments);
 }
@@ -6618,18 +6686,18 @@ function openAdminModal() {
   return _openAdminModal.apply(this, arguments);
 }
 function _openAdminModal() {
-  _openAdminModal = _asyncToGenerator(_regenerator().m(function _callee58() {
-    return _regenerator().w(function (_context63) {
-      while (1) switch (_context63.n) {
+  _openAdminModal = _asyncToGenerator(_regenerator().m(function _callee60() {
+    return _regenerator().w(function (_context65) {
+      while (1) switch (_context65.n) {
         case 0:
           closeAllModals();
           $('adminModal').classList.remove('hidden');
-          _context63.n = 1;
+          _context65.n = 1;
           return Promise.all([loadAdminStats(), loadAdminUsers()]);
         case 1:
-          return _context63.a(2);
+          return _context65.a(2);
       }
-    }, _callee58);
+    }, _callee60);
   }));
   return _openAdminModal.apply(this, arguments);
 }
@@ -6638,33 +6706,33 @@ function loadAdminStats() {
   return _loadAdminStats.apply(this, arguments);
 }
 function _loadAdminStats() {
-  _loadAdminStats = _asyncToGenerator(_regenerator().m(function _callee59() {
-    var totalEl, onlineEl, _yield$api4, users, _t61;
-    return _regenerator().w(function (_context64) {
-      while (1) switch (_context64.p = _context64.n) {
+  _loadAdminStats = _asyncToGenerator(_regenerator().m(function _callee61() {
+    var totalEl, onlineEl, _yield$api4, users, _t62;
+    return _regenerator().w(function (_context66) {
+      while (1) switch (_context66.p = _context66.n) {
         case 0:
           totalEl = $('adminTotalUsers');
           onlineEl = $('adminOnlineUsers');
-          _context64.p = 1;
-          _context64.n = 2;
+          _context66.p = 1;
+          _context66.n = 2;
           return api('/admin/users');
         case 2:
-          _yield$api4 = _context64.v;
+          _yield$api4 = _context66.v;
           users = _yield$api4.users;
           if (totalEl) totalEl.textContent = users.length;
           if (onlineEl) onlineEl.textContent = users.filter(function (u) {
             return u.online;
           }).length;
-          _context64.n = 4;
+          _context66.n = 4;
           break;
         case 3:
-          _context64.p = 3;
-          _t61 = _context64.v;
-          console.error('[admin stats]', _t61.message);
+          _context66.p = 3;
+          _t62 = _context66.v;
+          console.error('[admin stats]', _t62.message);
         case 4:
-          return _context64.a(2);
+          return _context66.a(2);
       }
-    }, _callee59, null, [[1, 3]]);
+    }, _callee61, null, [[1, 3]]);
   }));
   return _loadAdminStats.apply(this, arguments);
 }
@@ -6672,44 +6740,44 @@ function loadAdminUsers() {
   return _loadAdminUsers.apply(this, arguments);
 }
 function _loadAdminUsers() {
-  _loadAdminUsers = _asyncToGenerator(_regenerator().m(function _callee60() {
-    var list, _yield$api5, users, _t62;
-    return _regenerator().w(function (_context65) {
-      while (1) switch (_context65.p = _context65.n) {
+  _loadAdminUsers = _asyncToGenerator(_regenerator().m(function _callee62() {
+    var list, _yield$api5, users, _t63;
+    return _regenerator().w(function (_context67) {
+      while (1) switch (_context67.p = _context67.n) {
         case 0:
           list = $('adminUsers');
           if (list) {
-            _context65.n = 1;
+            _context67.n = 1;
             break;
           }
-          return _context65.a(2);
+          return _context67.a(2);
         case 1:
           list.innerHTML = '<li class="empty">Loading...</li>';
-          _context65.p = 2;
-          _context65.n = 3;
+          _context67.p = 2;
+          _context67.n = 3;
           return api('/admin/users');
         case 3:
-          _yield$api5 = _context65.v;
+          _yield$api5 = _context67.v;
           users = _yield$api5.users;
           adminUsersCache = users;
           if (users.length) {
-            _context65.n = 4;
+            _context67.n = 4;
             break;
           }
           list.innerHTML = '<li class="empty">No users found</li>';
-          return _context65.a(2);
+          return _context67.a(2);
         case 4:
           renderAdminUsers(users);
-          _context65.n = 6;
+          _context67.n = 6;
           break;
         case 5:
-          _context65.p = 5;
-          _t62 = _context65.v;
-          list.innerHTML = '<li class="empty">' + esc(_t62.message) + '</li>';
+          _context67.p = 5;
+          _t63 = _context67.v;
+          list.innerHTML = '<li class="empty">' + esc(_t63.message) + '</li>';
         case 6:
-          return _context65.a(2);
+          return _context67.a(2);
       }
-    }, _callee60, null, [[2, 5]]);
+    }, _callee62, null, [[2, 5]]);
   }));
   return _loadAdminUsers.apply(this, arguments);
 }
@@ -6852,28 +6920,28 @@ function adminGiveAll(_x21) {
   return _adminGiveAll.apply(this, arguments);
 }
 function _adminGiveAll() {
-  _adminGiveAll = _asyncToGenerator(_regenerator().m(function _callee61(scope) {
-    var item, quantity, mutation, _r16, _t63;
-    return _regenerator().w(function (_context66) {
-      while (1) switch (_context66.p = _context66.n) {
+  _adminGiveAll = _asyncToGenerator(_regenerator().m(function _callee63(scope) {
+    var item, quantity, mutation, _r16, _t64;
+    return _regenerator().w(function (_context68) {
+      while (1) switch (_context68.p = _context68.n) {
         case 0:
           item = $('adminGiveAllItem').value.trim();
           quantity = parseInt($('adminGiveAllQty').value, 10) || 1;
           mutation = $('adminGiveAllMutation').value.trim() || null;
           if (item) {
-            _context66.n = 1;
+            _context68.n = 1;
             break;
           }
-          return _context66.a(2, toast('OOPS', 'Item name required', null, '#ff6b8a'));
+          return _context68.a(2, toast('OOPS', 'Item name required', null, '#ff6b8a'));
         case 1:
           if (!(mutation && !MUT_BY_ID[mutation])) {
-            _context66.n = 2;
+            _context68.n = 2;
             break;
           }
-          return _context66.a(2, toast('OOPS', 'Invalid mutation', null, '#ff6b8a'));
+          return _context68.a(2, toast('OOPS', 'Invalid mutation', null, '#ff6b8a'));
         case 2:
-          _context66.p = 2;
-          _context66.n = 3;
+          _context68.p = 2;
+          _context68.n = 3;
           return api('/admin/give-all', {
             method: 'POST',
             body: JSON.stringify({
@@ -6884,21 +6952,21 @@ function _adminGiveAll() {
             })
           });
         case 3:
-          _r16 = _context66.v;
+          _r16 = _context68.v;
           toast('ADMIN', 'Gave ' + quantity + 'x ' + item + (mutation ? ' (' + mutation + ')' : '') + ' to ' + _r16.updated + ' ' + (scope === 'online' ? 'online player' : 'player') + (_r16.updated === 1 ? '' : 's'), null, '#4fd1ff');
           $('adminGiveAllItem').value = '';
           $('adminGiveAllQty').value = '1';
           $('adminGiveAllMutation').value = '';
-          _context66.n = 5;
+          _context68.n = 5;
           break;
         case 4:
-          _context66.p = 4;
-          _t63 = _context66.v;
-          toast('OOPS', _t63.message, null, '#ff6b8a');
+          _context68.p = 4;
+          _t64 = _context68.v;
+          toast('OOPS', _t64.message, null, '#ff6b8a');
         case 5:
-          return _context66.a(2);
+          return _context68.a(2);
       }
-    }, _callee61, null, [[2, 4]]);
+    }, _callee63, null, [[2, 4]]);
   }));
   return _adminGiveAll.apply(this, arguments);
 }
@@ -6912,13 +6980,13 @@ function adminSetMoney(_x22, _x23) {
   return _adminSetMoney.apply(this, arguments);
 }
 function _adminSetMoney() {
-  _adminSetMoney = _asyncToGenerator(_regenerator().m(function _callee62(username, amt) {
-    var _t64;
-    return _regenerator().w(function (_context67) {
-      while (1) switch (_context67.p = _context67.n) {
+  _adminSetMoney = _asyncToGenerator(_regenerator().m(function _callee64(username, amt) {
+    var _t65;
+    return _regenerator().w(function (_context69) {
+      while (1) switch (_context69.p = _context69.n) {
         case 0:
-          _context67.p = 0;
-          _context67.n = 1;
+          _context69.p = 0;
+          _context69.n = 1;
           return api('/admin/set-money', {
             method: 'POST',
             body: JSON.stringify({
@@ -6929,16 +6997,16 @@ function _adminSetMoney() {
         case 1:
           toast('ADMIN', username + "\u2019s money updated", null, '#4fd1ff');
           loadAdminUsers();
-          _context67.n = 3;
+          _context69.n = 3;
           break;
         case 2:
-          _context67.p = 2;
-          _t64 = _context67.v;
-          toast('OOPS', _t64.message, null, '#ff6b8a');
+          _context69.p = 2;
+          _t65 = _context69.v;
+          toast('OOPS', _t65.message, null, '#ff6b8a');
         case 3:
-          return _context67.a(2);
+          return _context69.a(2);
       }
-    }, _callee62, null, [[0, 2]]);
+    }, _callee64, null, [[0, 2]]);
   }));
   return _adminSetMoney.apply(this, arguments);
 }
@@ -6946,31 +7014,31 @@ function adminGiveMoneyPrompt(_x24) {
   return _adminGiveMoneyPrompt.apply(this, arguments);
 }
 function _adminGiveMoneyPrompt() {
-  _adminGiveMoneyPrompt = _asyncToGenerator(_regenerator().m(function _callee63(username) {
+  _adminGiveMoneyPrompt = _asyncToGenerator(_regenerator().m(function _callee65(username) {
     var amount, amt;
-    return _regenerator().w(function (_context68) {
-      while (1) switch (_context68.n) {
+    return _regenerator().w(function (_context70) {
+      while (1) switch (_context70.n) {
         case 0:
           amount = prompt('Enter amount to give to ' + username + ' (negative to remove):', '1000');
           if (!(amount == null)) {
-            _context68.n = 1;
+            _context70.n = 1;
             break;
           }
-          return _context68.a(2);
+          return _context70.a(2);
         case 1:
           amt = parseInt(amount, 10);
           if (!(isNaN(amt) || amt === 0)) {
-            _context68.n = 2;
+            _context70.n = 2;
             break;
           }
-          return _context68.a(2, toast('OOPS', 'Invalid amount', null, '#ff6b8a'));
+          return _context70.a(2, toast('OOPS', 'Invalid amount', null, '#ff6b8a'));
         case 2:
-          _context68.n = 3;
+          _context70.n = 3;
           return adminSetMoney(username, amt);
         case 3:
-          return _context68.a(2);
+          return _context70.a(2);
       }
-    }, _callee63);
+    }, _callee65);
   }));
   return _adminGiveMoneyPrompt.apply(this, arguments);
 }
@@ -6978,27 +7046,27 @@ function adminSetMoneyPrompt(_x25) {
   return _adminSetMoneyPrompt.apply(this, arguments);
 }
 function _adminSetMoneyPrompt() {
-  _adminSetMoneyPrompt = _asyncToGenerator(_regenerator().m(function _callee64(username) {
-    var amount, amt, _t65;
-    return _regenerator().w(function (_context69) {
-      while (1) switch (_context69.p = _context69.n) {
+  _adminSetMoneyPrompt = _asyncToGenerator(_regenerator().m(function _callee66(username) {
+    var amount, amt, _t66;
+    return _regenerator().w(function (_context71) {
+      while (1) switch (_context71.p = _context71.n) {
         case 0:
           amount = prompt('Set ' + username + "\u2019s money to:", '0');
           if (!(amount == null)) {
-            _context69.n = 1;
+            _context71.n = 1;
             break;
           }
-          return _context69.a(2);
+          return _context71.a(2);
         case 1:
           amt = parseInt(amount, 10);
           if (!(isNaN(amt) || amt < 0)) {
-            _context69.n = 2;
+            _context71.n = 2;
             break;
           }
-          return _context69.a(2, toast('OOPS', 'Invalid amount', null, '#ff6b8a'));
+          return _context71.a(2, toast('OOPS', 'Invalid amount', null, '#ff6b8a'));
         case 2:
-          _context69.p = 2;
-          _context69.n = 3;
+          _context71.p = 2;
+          _context71.n = 3;
           return api('/admin/set-money', {
             method: 'POST',
             body: JSON.stringify({
@@ -7009,16 +7077,16 @@ function _adminSetMoneyPrompt() {
         case 3:
           toast('ADMIN', username + ' money set', null, '#4fd1ff');
           loadAdminUsers();
-          _context69.n = 5;
+          _context71.n = 5;
           break;
         case 4:
-          _context69.p = 4;
-          _t65 = _context69.v;
-          toast('OOPS', _t65.message, null, '#ff6b8a');
+          _context71.p = 4;
+          _t66 = _context71.v;
+          toast('OOPS', _t66.message, null, '#ff6b8a');
         case 5:
-          return _context69.a(2);
+          return _context71.a(2);
       }
-    }, _callee64, null, [[2, 4]]);
+    }, _callee66, null, [[2, 4]]);
   }));
   return _adminSetMoneyPrompt.apply(this, arguments);
 }
@@ -7045,133 +7113,13 @@ function adminGiveItemPrompt(_x26) {
   return _adminGiveItemPrompt.apply(this, arguments);
 }
 function _adminGiveItemPrompt() {
-  _adminGiveItemPrompt = _asyncToGenerator(_regenerator().m(function _callee65(username) {
-    var allNames, itemSel, item, mutId, qty, _t66;
-    return _regenerator().w(function (_context70) {
-      while (1) switch (_context70.p = _context70.n) {
-        case 0:
-          allNames = allItemNames();
-          itemSel = prompt('Give item to ' + username + ' (enter exact item name):\n\n' + allNames.slice(0, 200).join(', ') + (allNames.length > 200 ? '\n...+' + (allNames.length - 200) + ' more' : ''), allNames[0] || '');
-          if (!(itemSel == null)) {
-            _context70.n = 1;
-            break;
-          }
-          return _context70.a(2);
-        case 1:
-          item = itemSel.trim();
-          if (item) {
-            _context70.n = 2;
-            break;
-          }
-          return _context70.a(2, toast('OOPS', 'Item name required', null, '#ff6b8a'));
-        case 2:
-          mutId = prompt('Mutation (blank for none; valid: gold, diamond, electric)', '');
-          if (!(mutId == null)) {
-            _context70.n = 3;
-            break;
-          }
-          return _context70.a(2);
-        case 3:
-          qty = parseInt(prompt('Quantity', '1') || '1', 10);
-          if (!(isNaN(qty) || qty <= 0 || qty > 1000000)) {
-            _context70.n = 4;
-            break;
-          }
-          return _context70.a(2, toast('OOPS', 'Invalid quantity', null, '#ff6b8a'));
-        case 4:
-          _context70.p = 4;
-          _context70.n = 5;
-          return api('/admin/give-item', {
-            method: 'POST',
-            body: JSON.stringify({
-              username: username,
-              item: item,
-              mutation: mutId.trim().toLowerCase() || null,
-              quantity: qty
-            })
-          });
-        case 5:
-          toast('ADMIN', 'Gave ' + qty + 'x ' + item + ' to ' + username, null, '#4fd1ff');
-          _context70.n = 7;
-          break;
-        case 6:
-          _context70.p = 6;
-          _t66 = _context70.v;
-          toast('OOPS', _t66.message, null, '#ff6b8a');
-        case 7:
-          return _context70.a(2);
-      }
-    }, _callee65, null, [[4, 6]]);
-  }));
-  return _adminGiveItemPrompt.apply(this, arguments);
-}
-function adminRemoveItemPrompt(_x27) {
-  return _adminRemoveItemPrompt.apply(this, arguments);
-}
-function _adminRemoveItemPrompt() {
-  _adminRemoveItemPrompt = _asyncToGenerator(_regenerator().m(function _callee66(username) {
-    var allNames, itemSel, item, qty, _t67;
-    return _regenerator().w(function (_context71) {
-      while (1) switch (_context71.p = _context71.n) {
-        case 0:
-          allNames = allItemNames();
-          itemSel = prompt('Remove item from ' + username + ' (enter exact item name):\n\n' + allNames.slice(0, 200).join(', ') + (allNames.length > 200 ? '\n...+' + (allNames.length - 200) + ' more' : ''), allNames[0] || '');
-          if (!(itemSel == null)) {
-            _context71.n = 1;
-            break;
-          }
-          return _context71.a(2);
-        case 1:
-          item = itemSel.trim();
-          if (item) {
-            _context71.n = 2;
-            break;
-          }
-          return _context71.a(2, toast('OOPS', 'Item name required', null, '#ff6b8a'));
-        case 2:
-          qty = parseInt(prompt('Quantity to remove', '1') || '1', 10);
-          if (!(isNaN(qty) || qty <= 0 || qty > 1000000)) {
-            _context71.n = 3;
-            break;
-          }
-          return _context71.a(2, toast('OOPS', 'Invalid quantity', null, '#ff6b8a'));
-        case 3:
-          _context71.p = 3;
-          _context71.n = 4;
-          return api('/admin/remove-item', {
-            method: 'POST',
-            body: JSON.stringify({
-              username: username,
-              item: item,
-              quantity: qty
-            })
-          });
-        case 4:
-          toast('ADMIN', 'Removed ' + qty + 'x ' + item + ' from ' + username, null, '#4fd1ff');
-          _context71.n = 6;
-          break;
-        case 5:
-          _context71.p = 5;
-          _t67 = _context71.v;
-          toast('OOPS', _t67.message, null, '#ff6b8a');
-        case 6:
-          return _context71.a(2);
-      }
-    }, _callee66, null, [[3, 5]]);
-  }));
-  return _adminRemoveItemPrompt.apply(this, arguments);
-}
-function adminRemoveMutationPrompt(_x28) {
-  return _adminRemoveMutationPrompt.apply(this, arguments);
-}
-function _adminRemoveMutationPrompt() {
-  _adminRemoveMutationPrompt = _asyncToGenerator(_regenerator().m(function _callee67(username) {
-    var allNames, itemSel, item, mutId, qty, _t68;
+  _adminGiveItemPrompt = _asyncToGenerator(_regenerator().m(function _callee67(username) {
+    var allNames, itemSel, item, mutId, qty, _t67;
     return _regenerator().w(function (_context72) {
       while (1) switch (_context72.p = _context72.n) {
         case 0:
           allNames = allItemNames();
-          itemSel = prompt('Remove mutation from item for ' + username + ' (enter exact item name):\n\n' + allNames.slice(0, 200).join(', ') + (allNames.length > 200 ? '\n...+' + (allNames.length - 200) + ' more' : ''), allNames[0] || '');
+          itemSel = prompt('Give item to ' + username + ' (enter exact item name):\n\n' + allNames.slice(0, 200).join(', ') + (allNames.length > 200 ? '\n...+' + (allNames.length - 200) + ' more' : ''), allNames[0] || '');
           if (!(itemSel == null)) {
             _context72.n = 1;
             break;
@@ -7185,7 +7133,7 @@ function _adminRemoveMutationPrompt() {
           }
           return _context72.a(2, toast('OOPS', 'Item name required', null, '#ff6b8a'));
         case 2:
-          mutId = prompt('Mutation to remove (valid: gold, diamond, electric)', '');
+          mutId = prompt('Mutation (blank for none; valid: gold, diamond, electric)', '');
           if (!(mutId == null)) {
             _context72.n = 3;
             break;
@@ -7201,6 +7149,126 @@ function _adminRemoveMutationPrompt() {
         case 4:
           _context72.p = 4;
           _context72.n = 5;
+          return api('/admin/give-item', {
+            method: 'POST',
+            body: JSON.stringify({
+              username: username,
+              item: item,
+              mutation: mutId.trim().toLowerCase() || null,
+              quantity: qty
+            })
+          });
+        case 5:
+          toast('ADMIN', 'Gave ' + qty + 'x ' + item + ' to ' + username, null, '#4fd1ff');
+          _context72.n = 7;
+          break;
+        case 6:
+          _context72.p = 6;
+          _t67 = _context72.v;
+          toast('OOPS', _t67.message, null, '#ff6b8a');
+        case 7:
+          return _context72.a(2);
+      }
+    }, _callee67, null, [[4, 6]]);
+  }));
+  return _adminGiveItemPrompt.apply(this, arguments);
+}
+function adminRemoveItemPrompt(_x27) {
+  return _adminRemoveItemPrompt.apply(this, arguments);
+}
+function _adminRemoveItemPrompt() {
+  _adminRemoveItemPrompt = _asyncToGenerator(_regenerator().m(function _callee68(username) {
+    var allNames, itemSel, item, qty, _t68;
+    return _regenerator().w(function (_context73) {
+      while (1) switch (_context73.p = _context73.n) {
+        case 0:
+          allNames = allItemNames();
+          itemSel = prompt('Remove item from ' + username + ' (enter exact item name):\n\n' + allNames.slice(0, 200).join(', ') + (allNames.length > 200 ? '\n...+' + (allNames.length - 200) + ' more' : ''), allNames[0] || '');
+          if (!(itemSel == null)) {
+            _context73.n = 1;
+            break;
+          }
+          return _context73.a(2);
+        case 1:
+          item = itemSel.trim();
+          if (item) {
+            _context73.n = 2;
+            break;
+          }
+          return _context73.a(2, toast('OOPS', 'Item name required', null, '#ff6b8a'));
+        case 2:
+          qty = parseInt(prompt('Quantity to remove', '1') || '1', 10);
+          if (!(isNaN(qty) || qty <= 0 || qty > 1000000)) {
+            _context73.n = 3;
+            break;
+          }
+          return _context73.a(2, toast('OOPS', 'Invalid quantity', null, '#ff6b8a'));
+        case 3:
+          _context73.p = 3;
+          _context73.n = 4;
+          return api('/admin/remove-item', {
+            method: 'POST',
+            body: JSON.stringify({
+              username: username,
+              item: item,
+              quantity: qty
+            })
+          });
+        case 4:
+          toast('ADMIN', 'Removed ' + qty + 'x ' + item + ' from ' + username, null, '#4fd1ff');
+          _context73.n = 6;
+          break;
+        case 5:
+          _context73.p = 5;
+          _t68 = _context73.v;
+          toast('OOPS', _t68.message, null, '#ff6b8a');
+        case 6:
+          return _context73.a(2);
+      }
+    }, _callee68, null, [[3, 5]]);
+  }));
+  return _adminRemoveItemPrompt.apply(this, arguments);
+}
+function adminRemoveMutationPrompt(_x28) {
+  return _adminRemoveMutationPrompt.apply(this, arguments);
+}
+function _adminRemoveMutationPrompt() {
+  _adminRemoveMutationPrompt = _asyncToGenerator(_regenerator().m(function _callee69(username) {
+    var allNames, itemSel, item, mutId, qty, _t69;
+    return _regenerator().w(function (_context74) {
+      while (1) switch (_context74.p = _context74.n) {
+        case 0:
+          allNames = allItemNames();
+          itemSel = prompt('Remove mutation from item for ' + username + ' (enter exact item name):\n\n' + allNames.slice(0, 200).join(', ') + (allNames.length > 200 ? '\n...+' + (allNames.length - 200) + ' more' : ''), allNames[0] || '');
+          if (!(itemSel == null)) {
+            _context74.n = 1;
+            break;
+          }
+          return _context74.a(2);
+        case 1:
+          item = itemSel.trim();
+          if (item) {
+            _context74.n = 2;
+            break;
+          }
+          return _context74.a(2, toast('OOPS', 'Item name required', null, '#ff6b8a'));
+        case 2:
+          mutId = prompt('Mutation to remove (valid: gold, diamond, electric)', '');
+          if (!(mutId == null)) {
+            _context74.n = 3;
+            break;
+          }
+          return _context74.a(2);
+        case 3:
+          qty = parseInt(prompt('Quantity', '1') || '1', 10);
+          if (!(isNaN(qty) || qty <= 0 || qty > 1000000)) {
+            _context74.n = 4;
+            break;
+          }
+          return _context74.a(2, toast('OOPS', 'Invalid quantity', null, '#ff6b8a'));
+        case 4:
+          _context74.p = 4;
+          _context74.n = 5;
           return api('/admin/remove-mutation', {
             method: 'POST',
             body: JSON.stringify({
@@ -7212,16 +7280,16 @@ function _adminRemoveMutationPrompt() {
           });
         case 5:
           toast('ADMIN', 'Removed mutation from ' + qty + 'x ' + item + ' for ' + username, null, '#4fd1ff');
-          _context72.n = 7;
+          _context74.n = 7;
           break;
         case 6:
-          _context72.p = 6;
-          _t68 = _context72.v;
-          toast('OOPS', _t68.message, null, '#ff6b8a');
+          _context74.p = 6;
+          _t69 = _context74.v;
+          toast('OOPS', _t69.message, null, '#ff6b8a');
         case 7:
-          return _context72.a(2);
+          return _context74.a(2);
       }
-    }, _callee67, null, [[4, 6]]);
+    }, _callee69, null, [[4, 6]]);
   }));
   return _adminRemoveMutationPrompt.apply(this, arguments);
 }
@@ -7229,13 +7297,13 @@ function adminSetLevel(_x29, _x30) {
   return _adminSetLevel.apply(this, arguments);
 }
 function _adminSetLevel() {
-  _adminSetLevel = _asyncToGenerator(_regenerator().m(function _callee68(username, level) {
-    var _t69;
-    return _regenerator().w(function (_context73) {
-      while (1) switch (_context73.p = _context73.n) {
+  _adminSetLevel = _asyncToGenerator(_regenerator().m(function _callee70(username, level) {
+    var _t70;
+    return _regenerator().w(function (_context75) {
+      while (1) switch (_context75.p = _context75.n) {
         case 0:
-          _context73.p = 0;
-          _context73.n = 1;
+          _context75.p = 0;
+          _context75.n = 1;
           return api('/admin/set-level', {
             method: 'POST',
             body: JSON.stringify({
@@ -7246,16 +7314,16 @@ function _adminSetLevel() {
         case 1:
           toast('ADMIN', username + ' is now level ' + level, null, '#4fd1ff');
           loadAdminUsers();
-          _context73.n = 3;
+          _context75.n = 3;
           break;
         case 2:
-          _context73.p = 2;
-          _t69 = _context73.v;
-          toast('OOPS', _t69.message, null, '#ff6b8a');
+          _context75.p = 2;
+          _t70 = _context75.v;
+          toast('OOPS', _t70.message, null, '#ff6b8a');
         case 3:
-          return _context73.a(2);
+          return _context75.a(2);
       }
-    }, _callee68, null, [[0, 2]]);
+    }, _callee70, null, [[0, 2]]);
   }));
   return _adminSetLevel.apply(this, arguments);
 }
@@ -7263,19 +7331,19 @@ function adminClearItems(_x31) {
   return _adminClearItems.apply(this, arguments);
 }
 function _adminClearItems() {
-  _adminClearItems = _asyncToGenerator(_regenerator().m(function _callee69(username) {
-    var _t70;
-    return _regenerator().w(function (_context74) {
-      while (1) switch (_context74.p = _context74.n) {
+  _adminClearItems = _asyncToGenerator(_regenerator().m(function _callee71(username) {
+    var _t71;
+    return _regenerator().w(function (_context76) {
+      while (1) switch (_context76.p = _context76.n) {
         case 0:
           if (confirm('Clear all items for ' + username + '?')) {
-            _context74.n = 1;
+            _context76.n = 1;
             break;
           }
-          return _context74.a(2);
+          return _context76.a(2);
         case 1:
-          _context74.p = 1;
-          _context74.n = 2;
+          _context76.p = 1;
+          _context76.n = 2;
           return api('/admin/clear-items', {
             method: 'POST',
             body: JSON.stringify({
@@ -7285,16 +7353,16 @@ function _adminClearItems() {
         case 2:
           toast('ADMIN', username + "\u2019s items cleared", null, '#4fd1ff');
           loadAdminUsers();
-          _context74.n = 4;
+          _context76.n = 4;
           break;
         case 3:
-          _context74.p = 3;
-          _t70 = _context74.v;
-          toast('OOPS', _t70.message, null, '#ff6b8a');
+          _context76.p = 3;
+          _t71 = _context76.v;
+          toast('OOPS', _t71.message, null, '#ff6b8a');
         case 4:
-          return _context74.a(2);
+          return _context76.a(2);
       }
-    }, _callee69, null, [[1, 3]]);
+    }, _callee71, null, [[1, 3]]);
   }));
   return _adminClearItems.apply(this, arguments);
 }
@@ -7302,19 +7370,19 @@ function adminResetProgress(_x32) {
   return _adminResetProgress.apply(this, arguments);
 }
 function _adminResetProgress() {
-  _adminResetProgress = _asyncToGenerator(_regenerator().m(function _callee70(username) {
-    var _t71;
-    return _regenerator().w(function (_context75) {
-      while (1) switch (_context75.p = _context75.n) {
+  _adminResetProgress = _asyncToGenerator(_regenerator().m(function _callee72(username) {
+    var _t72;
+    return _regenerator().w(function (_context77) {
+      while (1) switch (_context77.p = _context77.n) {
         case 0:
           if (confirm('Reset ALL progress for ' + username + '? This cannot be undone.')) {
-            _context75.n = 1;
+            _context77.n = 1;
             break;
           }
-          return _context75.a(2);
+          return _context77.a(2);
         case 1:
-          _context75.p = 1;
-          _context75.n = 2;
+          _context77.p = 1;
+          _context77.n = 2;
           return api('/admin/reset-progress', {
             method: 'POST',
             body: JSON.stringify({
@@ -7324,16 +7392,16 @@ function _adminResetProgress() {
         case 2:
           toast('ADMIN', username + ' reset', null, '#4fd1ff');
           loadAdminUsers();
-          _context75.n = 4;
+          _context77.n = 4;
           break;
         case 3:
-          _context75.p = 3;
-          _t71 = _context75.v;
-          toast('OOPS', _t71.message, null, '#ff6b8a');
+          _context77.p = 3;
+          _t72 = _context77.v;
+          toast('OOPS', _t72.message, null, '#ff6b8a');
         case 4:
-          return _context75.a(2);
+          return _context77.a(2);
       }
-    }, _callee70, null, [[1, 3]]);
+    }, _callee72, null, [[1, 3]]);
   }));
   return _adminResetProgress.apply(this, arguments);
 }
@@ -7341,19 +7409,19 @@ function adminKick(_x33) {
   return _adminKick.apply(this, arguments);
 }
 function _adminKick() {
-  _adminKick = _asyncToGenerator(_regenerator().m(function _callee71(username) {
-    var _t72;
-    return _regenerator().w(function (_context76) {
-      while (1) switch (_context76.p = _context76.n) {
+  _adminKick = _asyncToGenerator(_regenerator().m(function _callee73(username) {
+    var _t73;
+    return _regenerator().w(function (_context78) {
+      while (1) switch (_context78.p = _context78.n) {
         case 0:
           if (confirm('Kick ' + username + ' out of their world?')) {
-            _context76.n = 1;
+            _context78.n = 1;
             break;
           }
-          return _context76.a(2);
+          return _context78.a(2);
         case 1:
-          _context76.p = 1;
-          _context76.n = 2;
+          _context78.p = 1;
+          _context78.n = 2;
           return api('/admin/kick', {
             method: 'POST',
             body: JSON.stringify({
@@ -7363,16 +7431,16 @@ function _adminKick() {
         case 2:
           toast('ADMIN', username + ' kicked', null, '#ffb648');
           loadAdminUsers();
-          _context76.n = 4;
+          _context78.n = 4;
           break;
         case 3:
-          _context76.p = 3;
-          _t72 = _context76.v;
-          toast('OOPS', _t72.message, null, '#ff6b8a');
+          _context78.p = 3;
+          _t73 = _context78.v;
+          toast('OOPS', _t73.message, null, '#ff6b8a');
         case 4:
-          return _context76.a(2);
+          return _context78.a(2);
       }
-    }, _callee71, null, [[1, 3]]);
+    }, _callee73, null, [[1, 3]]);
   }));
   return _adminKick.apply(this, arguments);
 }
@@ -7380,14 +7448,14 @@ function adminMute(_x34) {
   return _adminMute.apply(this, arguments);
 }
 function _adminMute() {
-  _adminMute = _asyncToGenerator(_regenerator().m(function _callee72(username) {
-    var d, _r17, _t73;
-    return _regenerator().w(function (_context77) {
-      while (1) switch (_context77.p = _context77.n) {
+  _adminMute = _asyncToGenerator(_regenerator().m(function _callee74(username) {
+    var d, _r17, _t74;
+    return _regenerator().w(function (_context79) {
+      while (1) switch (_context79.p = _context79.n) {
         case 0:
           d = adminDuration('adminMuteDur');
-          _context77.p = 1;
-          _context77.n = 2;
+          _context79.p = 1;
+          _context79.n = 2;
           return api('/admin/mute', {
             method: 'POST',
             body: JSON.stringify({
@@ -7397,19 +7465,19 @@ function _adminMute() {
             })
           });
         case 2:
-          _r17 = _context77.v;
+          _r17 = _context79.v;
           toast('ADMIN', username + (_r17.muted ? ' muted ' + d.label : ' unmuted'), null, '#ffb648');
           loadAdminUsers();
-          _context77.n = 4;
+          _context79.n = 4;
           break;
         case 3:
-          _context77.p = 3;
-          _t73 = _context77.v;
-          toast('OOPS', _t73.message, null, '#ff6b8a');
+          _context79.p = 3;
+          _t74 = _context79.v;
+          toast('OOPS', _t74.message, null, '#ff6b8a');
         case 4:
-          return _context77.a(2);
+          return _context79.a(2);
       }
-    }, _callee72, null, [[1, 3]]);
+    }, _callee74, null, [[1, 3]]);
   }));
   return _adminMute.apply(this, arguments);
 }
@@ -7417,14 +7485,14 @@ function adminBan(_x35) {
   return _adminBan.apply(this, arguments);
 }
 function _adminBan() {
-  _adminBan = _asyncToGenerator(_regenerator().m(function _callee73(username) {
-    var d, _r18, _t74;
-    return _regenerator().w(function (_context78) {
-      while (1) switch (_context78.p = _context78.n) {
+  _adminBan = _asyncToGenerator(_regenerator().m(function _callee75(username) {
+    var d, _r18, _t75;
+    return _regenerator().w(function (_context80) {
+      while (1) switch (_context80.p = _context80.n) {
         case 0:
           d = adminDuration('adminBanDur');
-          _context78.p = 1;
-          _context78.n = 2;
+          _context80.p = 1;
+          _context80.n = 2;
           return api('/admin/ban', {
             method: 'POST',
             body: JSON.stringify({
@@ -7434,19 +7502,19 @@ function _adminBan() {
             })
           });
         case 2:
-          _r18 = _context78.v;
+          _r18 = _context80.v;
           toast('ADMIN', username + (_r18.banned ? ' banned ' + d.label : ' unbanned'), null, _r18.banned ? '#ff5c8a' : '#7bdc78');
           loadAdminUsers();
-          _context78.n = 4;
+          _context80.n = 4;
           break;
         case 3:
-          _context78.p = 3;
-          _t74 = _context78.v;
-          toast('OOPS', _t74.message, null, '#ff6b8a');
+          _context80.p = 3;
+          _t75 = _context80.v;
+          toast('OOPS', _t75.message, null, '#ff6b8a');
         case 4:
-          return _context78.a(2);
+          return _context80.a(2);
       }
-    }, _callee73, null, [[1, 3]]);
+    }, _callee75, null, [[1, 3]]);
   }));
   return _adminBan.apply(this, arguments);
 }
@@ -7454,21 +7522,21 @@ function adminAnnounce() {
   return _adminAnnounce.apply(this, arguments);
 }
 function _adminAnnounce() {
-  _adminAnnounce = _asyncToGenerator(_regenerator().m(function _callee74() {
-    var inp, text, _t75;
-    return _regenerator().w(function (_context79) {
-      while (1) switch (_context79.p = _context79.n) {
+  _adminAnnounce = _asyncToGenerator(_regenerator().m(function _callee76() {
+    var inp, text, _t76;
+    return _regenerator().w(function (_context81) {
+      while (1) switch (_context81.p = _context81.n) {
         case 0:
           inp = $('adminAnnounceInp');
           text = inp.value.trim();
           if (text) {
-            _context79.n = 1;
+            _context81.n = 1;
             break;
           }
-          return _context79.a(2);
+          return _context81.a(2);
         case 1:
-          _context79.p = 1;
-          _context79.n = 2;
+          _context81.p = 1;
+          _context81.n = 2;
           return api('/admin/announce', {
             method: 'POST',
             body: JSON.stringify({
@@ -7478,16 +7546,16 @@ function _adminAnnounce() {
         case 2:
           inp.value = '';
           toast('ADMIN', 'Announcement sent', null, '#4fd1ff');
-          _context79.n = 4;
+          _context81.n = 4;
           break;
         case 3:
-          _context79.p = 3;
-          _t75 = _context79.v;
-          toast('OOPS', _t75.message, null, '#ff6b8a');
+          _context81.p = 3;
+          _t76 = _context81.v;
+          toast('OOPS', _t76.message, null, '#ff6b8a');
         case 4:
-          return _context79.a(2);
+          return _context81.a(2);
       }
-    }, _callee74, null, [[1, 3]]);
+    }, _callee76, null, [[1, 3]]);
   }));
   return _adminAnnounce.apply(this, arguments);
 }

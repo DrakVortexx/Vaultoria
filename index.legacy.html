@@ -1331,6 +1331,30 @@
     </div>
   </div>
 
+  <!-- Play Choice Modal -->
+  <div id="playChoiceModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">Choose Your World</div>
+        <button class="x" data-close="playChoiceModal" type="button">&times;</button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 16px; padding: 20px 0;">
+        <button id="normalWorldBtn" class="buy" type="button" style="background: linear-gradient(135deg, #6d4dff, #b14dff);">
+          <div style="font-size: 18px; font-weight: 800; margin-bottom: 8px;">Normal World</div>
+          <div style="font-size: 13px; color: #c3c8e6;">Join an open world with other players. Free to join.</div>
+        </button>
+        <button id="peacefulWorldBtn" class="buy" type="button" style="background: linear-gradient(135deg, #7bdc78, #4fd1ff);">
+          <div style="font-size: 18px; font-weight: 800; margin-bottom: 8px;">Peaceful World</div>
+          <div style="font-size: 13px; color: #c3c8e6;">Your private world. No one else can join.</div>
+          <div style="font-size: 12px; color: #ffb648; margin-top: 8px; font-weight: 700;">Costs <span id="peacefulCost">$0</span> (5% of balance)</div>
+        </button>
+        <div style="font-size: 12px; color: #8b93bd; text-align: center; line-height: 1.5; margin-top: 8px;">
+          Note: If you reload or leave the page, you'll need to pay 5% of your balance again to rejoin your peaceful world.
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="spotlight"></div>
   <div id="tutorial" class="hidden">
     <div id="tutTitle">WELCOME TO VAULTORIA</div>
