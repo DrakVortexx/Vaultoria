@@ -3533,18 +3533,60 @@ app.post('/api/admin/mute', dbReady, auth, isAdmin, async (req, res) => {
 app.post('/api/admin/guarantee-generate', dbReady, auth, isAdmin, async (req, res) => {
   const username = String((req.body && req.body.username) || '').trim();
   const rarity = String((req.body && req.body.rarity) || '').trim().toLowerCase();
+  const count = req.body && req.body.count ? Number(req.body.count) : null;
+  
   if (!username) return res.status(400).json({ error: 'Username required' });
   if (!rarity) return res.status(400).json({ error: 'Rarity required' });
   const validRarities = RARITIES.map(r => r.key);
   if (!validRarities.includes(rarity)) return res.status(400).json({ error: 'Invalid rarity' });
+  
   const client = await pool.connect();
   try {
-    const u = await client.query('SELECT id FROM users WHERE lower(username) = lower($1)', [username]);
-    if (!u.rowCount) { client.release(); return res.status(404).json({ error: 'User not found' }); }
-    const id = u.rows[0].id;
-    await client.query('UPDATE player_state SET guarantee_rarity = $2, updated_at = NOW() WHERE user_id = $1', [id, rarity]);
-    client.release();
-    res.json({ ok: true, rarity });
+    if (username.toLowerCase() === 'all') {
+      // Set guarantee for ALL players
+      await client.query('UPDATE player_state SET guarantee_rarity = $1, updated_at = NOW()', [rarity]);
+      const { rowCount } = await client.query('SELECT COUNT(*) as count FROM player_state');
+      client.release();
+      res.json({ ok: true, rarity, affected: rowCount });
+    } else if (username.toLowerCase() === 'random') {
+      // Set guarantee for N random players
+      if (!count || count < 1) {
+        client.release();
+        return res.status(400).json({ error: 'Count required for random mode' });
+      }
+      const { rows } = await client.query(
+        'SELECT user_id FROM player_state ORDER BY RANDOM() LIMIT $1',
+        [count]
+      );
+      if (!rows.length) {
+        client.release();
+        return res.status(404).json({ error: 'No players found' });
+      }
+      const userIds = rows.map(r => r.user_id);
+      await client.query(
+        'UPDATE player_state SET guarantee_rarity = $1, updated_at = NOW() WHERE user_id = ANY($2)',
+        [rarity, userIds]
+      );
+      
+      // Notify the selected players
+      for (const uid of userIds) {
+        notifyUser(uid, { 
+          type: 'adminGift', 
+          text: 'You were randomly selected! Your next item will be ' + rarity.toUpperCase() + '! 🎉' 
+        });
+      }
+      
+      client.release();
+      res.json({ ok: true, rarity, affected: rows.length, players: userIds });
+    } else {
+      // Set guarantee for a specific player
+      const u = await client.query('SELECT id FROM users WHERE lower(username) = lower($1)', [username]);
+      if (!u.rowCount) { client.release(); return res.status(404).json({ error: 'User not found' }); }
+      const id = u.rows[0].id;
+      await client.query('UPDATE player_state SET guarantee_rarity = $2, updated_at = NOW() WHERE user_id = $1', [id, rarity]);
+      client.release();
+      res.json({ ok: true, rarity });
+    }
   } catch (e) {
     client.release();
     console.error('[admin guarantee-generate]', e.message);

@@ -1005,8 +1005,12 @@
         <!-- Guarantee Next Item Section -->
         <div class="admin-tools" style="margin-bottom: 20px;">
           <h3 style="color: #4fd1ff; margin: 0 0 8px 0;">🎯 Guarantee Next Item</h3>
-          <div class="admin-row">
-            <input id="adminGuaranteeUser" type="text" placeholder="Username">
+          <div class="admin-row" style="margin-bottom: 8px;">
+            <label style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(255,255,255,0.06); border-radius: 8px; cursor: pointer; flex: 0 0 auto;">
+              <input type="checkbox" id="adminGuaranteeOdds" style="width: 18px; height: 18px; cursor: pointer;">
+              <span style="font-size: 13px;">Random Odds Mode</span>
+            </label>
+            <input id="adminGuaranteeUser" type="text" placeholder="Username or 'all' (or # players if odds mode)">
             <select id="adminGuaranteeRarity" style="flex: 1; font-family: inherit; font-size: 13px; padding: 10px 12px; border-radius: 8px; color: #fff; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); outline: none;">
               <option value="common">Common</option>
               <option value="uncommon">Uncommon</option>
@@ -1022,6 +1026,9 @@
               <option value="christmas">Christmas</option>
             </select>
             <button class="buy" id="adminGuaranteeBtn" type="button">Set Guarantee</button>
+          </div>
+          <div style="font-size: 11px; color: #8aa0b4; padding: 0 4px;">
+            💡 Use 'all' for everyone, or enable Odds Mode and enter a number to randomly select that many players
           </div>
         </div>
 
@@ -1767,12 +1774,29 @@ function initAdminPanel() {
 
   // Guarantee Next Item
   $('adminGuaranteeBtn').addEventListener('click', async () => {
-    const username = $('adminGuaranteeUser').value.trim();
+    const input = $('adminGuaranteeUser').value.trim();
     const rarity = $('adminGuaranteeRarity').value;
-    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    const oddsMode = $('adminGuaranteeOdds').checked;
+    
+    if (!input) return toast('ADMIN', 'Enter a username or number', null, '#ff6b8a');
+    
     try {
-      await api('/admin/guarantee-generate', { method: 'POST', body: JSON.stringify({ username, rarity }) });
-      toast('ADMIN', username + ' will get ' + rarity + ' on next generate', null, '#4fd1ff');
+      if (oddsMode) {
+        // Random odds mode - select N random players
+        const count = parseInt(input);
+        if (isNaN(count) || count < 1) return toast('ADMIN', 'Enter a valid number of players', null, '#ff6b8a');
+        
+        await api('/admin/guarantee-generate', { method: 'POST', body: JSON.stringify({ username: 'random', rarity, count }) });
+        toast('ADMIN', count + ' random player(s) will get ' + rarity + ' on next generate', null, '#4fd1ff');
+      } else if (input.toLowerCase() === 'all') {
+        // All players
+        await api('/admin/guarantee-generate', { method: 'POST', body: JSON.stringify({ username: 'all', rarity }) });
+        toast('ADMIN', 'ALL players will get ' + rarity + ' on next generate', null, '#4fd1ff');
+      } else {
+        // Single player
+        await api('/admin/guarantee-generate', { method: 'POST', body: JSON.stringify({ username: input, rarity }) });
+        toast('ADMIN', input + ' will get ' + rarity + ' on next generate', null, '#4fd1ff');
+      }
       $('adminGuaranteeUser').value = '';
     } catch (e) {
       toast('ERROR', e.message, null, '#ff6b8a');
