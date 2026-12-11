@@ -960,7 +960,7 @@ app.post('/api/save', dbReady, auth, async (req, res) => {
 /* ---------------------------------------------------------------
  * Economy actions (server-authoritative)
  * ------------------------------------------------------------- */
-app.post('/api/generate', dbReady, auth, rateLimit('generate', 10, 60000), async (req, res) => {
+app.post('/api/generate', dbReady, auth, rateLimit('generate', 60, 60000), async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
