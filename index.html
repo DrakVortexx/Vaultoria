@@ -408,6 +408,40 @@
   .mini-btn.warn { background: linear-gradient(135deg, #ff5c8a, #ff8c42); }
   .mod-ban { color: #ff5c8a; font-weight: 800; font-size: 10px; letter-spacing: 1px; padding: 2px 8px; border-radius: 6px; background: rgba(255,92,138,0.15); border: 1px solid rgba(255,92,138,0.3); }
   .mod-mute { color: #ffb648; font-weight: 800; font-size: 10px; letter-spacing: 1px; padding: 2px 8px; border-radius: 6px; background: rgba(255,182,72,0.15); border: 1px solid rgba(255,182,72,0.3); }
+
+  /* Omniversal Pull Animation */
+  #omniversalOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 999999; pointer-events: none; display: none; }
+  #omniversalOverlay.active { display: block; }
+  .omni-blackout { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; opacity: 0; animation: omniBlackout 2s ease-out forwards; }
+  @keyframes omniBlackout { 
+    0% { opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+  .omni-crack { position: absolute; background: linear-gradient(135deg, #4fd1ff 0%, #8affd8 100%); opacity: 0; transform-origin: center; animation: omniCrackAppear 0.3s ease-out forwards; }
+  @keyframes omniCrackAppear {
+    0% { opacity: 0; transform: scale(0.8); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  .omni-crack.explode { animation: omniCrackExplode 0.6s ease-out forwards; }
+  @keyframes omniCrackExplode {
+    0% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(3) translateX(var(--tx)) translateY(var(--ty)); }
+  }
+  .omni-banner { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); background: linear-gradient(135deg, rgba(10,12,24,0.95) 0%, rgba(20,25,45,0.95) 100%); border: 2px solid #8affd8; border-radius: 16px; padding: 24px 48px; box-shadow: 0 20px 60px rgba(138,255,216,0.4); opacity: 0; animation: omniBannerIn 1s ease-out 2.2s forwards; min-width: 400px; text-align: center; }
+  @keyframes omniBannerIn {
+    0% { opacity: 0; transform: translateX(-50%) translateY(-30px) scale(0.9); }
+    100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  }
+  .omni-banner-title { font-size: 14px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase; color: #8affd8; margin-bottom: 12px; }
+  .omni-banner-player { font-size: 20px; font-weight: 900; color: #fff; margin-bottom: 8px; }
+  .omni-banner-item { font-size: 32px; font-weight: 900; background: linear-gradient(135deg, #4fd1ff 0%, #8affd8 50%, #4fd1ff 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; animation: omniShimmer 2s ease-in-out infinite; }
+  @keyframes omniShimmer {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.4); }
+  }
+
   #eventTag { font-size: 11px; font-weight: 800; letter-spacing: 1px; padding: 4px 12px; border-radius: 20px; pointer-events: none; }
   #eventTag.live { color: #081018; background: #8affd8; animation: eventBlink 1.2s ease-in-out infinite; }
   #eventTag.soon { color: #8affd8; background: rgba(138,255,216,0.12); border: 1px solid rgba(138,255,216,0.4); }
@@ -1638,6 +1672,96 @@ function announce(text) {
 }
 
 /* =============================================================
+ * OMNIVERSAL PULL ANIMATION
+ * ============================================================= */
+function playOmniversalAnimation(msg) {
+  const overlay = $('omniversalOverlay');
+  overlay.innerHTML = '';
+  overlay.classList.add('active');
+  
+  // Create blackout
+  const blackout = document.createElement('div');
+  blackout.className = 'omni-blackout';
+  overlay.appendChild(blackout);
+  
+  // Generate random cracks across the screen
+  const numCracks = 20 + Math.floor(Math.random() * 15); // 20-35 cracks
+  const cracks = [];
+  
+  for (let i = 0; i < numCracks; i++) {
+    setTimeout(() => {
+      const crack = document.createElement('div');
+      crack.className = 'omni-crack';
+      
+      // Random position
+      const x = Math.random() * 100;
+      const y = Math.random() * 100;
+      
+      // Random size and rotation
+      const width = 2 + Math.random() * 4; // 2-6px wide
+      const length = 50 + Math.random() * 200; // 50-250px long
+      const rotation = Math.random() * 360;
+      
+      crack.style.left = x + '%';
+      crack.style.top = y + '%';
+      crack.style.width = width + 'px';
+      crack.style.height = length + 'px';
+      crack.style.transform = `rotate(${rotation}deg)`;
+      
+      overlay.appendChild(crack);
+      cracks.push(crack);
+    }, 400 + (i * 60)); // Stagger crack appearances
+  }
+  
+  // Explode cracks at 1.8s
+  setTimeout(() => {
+    cracks.forEach(crack => {
+      const rect = crack.getBoundingClientRect();
+      const centerX = window.innerWidth / 2;
+      const centerY = window.innerHeight / 2;
+      const crackX = rect.left + rect.width / 2;
+      const crackY = rect.top + rect.height / 2;
+      
+      // Calculate direction away from center
+      const dx = (crackX - centerX) * 2;
+      const dy = (crackY - centerY) * 2;
+      
+      crack.style.setProperty('--tx', dx + 'px');
+      crack.style.setProperty('--ty', dy + 'px');
+      crack.classList.add('explode');
+    });
+  }, 1800);
+  
+  // Show banner at 2.2s
+  setTimeout(() => {
+    const banner = document.createElement('div');
+    banner.className = 'omni-banner';
+    
+    const itemDisplay = msg.item;
+    const mutationText = msg.mutation ? ` (${msg.mutation.toUpperCase()})` : '';
+    
+    banner.innerHTML = `
+      <div class="omni-banner-title">✦ OMNIVERSAL PULL ✦</div>
+      <div class="omni-banner-player">${esc(msg.username)}</div>
+      <div class="omni-banner-item">${esc(itemDisplay)}${esc(mutationText)}</div>
+    `;
+    
+    overlay.appendChild(banner);
+  }, 2200);
+  
+  // Clear everything at 5s
+  setTimeout(() => {
+    overlay.classList.remove('active');
+    overlay.innerHTML = '';
+  }, 5000);
+  
+  // Play sound effect if available
+  try {
+    sfxToast();
+  } catch (e) {}
+}
+
+/* =============================================================
  * API
  * ============================================================= */
 async function api(path, opts) {
@@ -2281,6 +2405,7 @@ function connectWS() {
     else if (msg.type === 'spectate') onSpectate(msg);
     else if (msg.type === 'reload') location.reload();
     else if (msg.type === 'announce') announce(msg.text);
+    else if (msg.type === 'omniversalPull') playOmniversalAnimation(msg);
     else if (msg.type === 'adminGift') { toast('GIFT', msg.text || 'An admin gave you an item', null, '#4fd1ff'); if (state) refreshState().catch(() => {}); }
     else if (msg.type === 'sayDenied') { toast('CHAT', msg.reason, null, '#ff6b8a'); }
   });
@@ -5364,5 +5489,9 @@ requestAnimationFrame(frame);
   }
 })();
 </script>
+
+<!-- Omniversal Pull Overlay -->
+<div id="omniversalOverlay"></div>
+
 </body>
 </html>
