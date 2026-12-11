@@ -904,6 +904,7 @@
         <button class="tab" data-tab="codex" type="button">Codex</button>
         <button class="tab" data-tab="rebirth" type="button">Rebirth</button>
         <button class="tab" data-tab="offline" type="button">Offline Rewards</button>
+        <button class="tab" id="adminTab" data-tab="admin" type="button" style="display:none; background: linear-gradient(135deg, #ff4d5e 0%, #ff9f1c 100%);">⚡ Admin</button>
       </div>
 
       <div id="panel-generator" class="panel active">
@@ -984,6 +985,98 @@
         </div>
         <div class="codex-summary" id="codexSummary"></div>
         <ul class="list" id="codexList"><li class="empty">Loading codex...</li></ul>
+      </div>
+
+      <div id="panel-admin" class="panel" style="display:none;">
+        <div class="inv-head">
+          <h2>⚡ Admin Control Panel</h2>
+          <span class="inv-worth">knowkey</span>
+        </div>
+        
+        <!-- Announcements Section -->
+        <div class="admin-tools" style="margin-bottom: 20px;">
+          <h3 style="color: #ffb648; margin: 0 0 8px 0;">📢 Global Announcements</h3>
+          <div class="admin-row">
+            <input id="adminAnnounceText" type="text" maxlength="200" placeholder="Enter announcement message...">
+            <button class="buy" id="adminAnnounceBtn" type="button">Send Announcement</button>
+          </div>
+        </div>
+
+        <!-- Guarantee Next Item Section -->
+        <div class="admin-tools" style="margin-bottom: 20px;">
+          <h3 style="color: #4fd1ff; margin: 0 0 8px 0;">🎯 Guarantee Next Item</h3>
+          <div class="admin-row">
+            <input id="adminGuaranteeUser" type="text" placeholder="Username">
+            <select id="adminGuaranteeRarity" style="flex: 1; font-family: inherit; font-size: 13px; padding: 10px 12px; border-radius: 8px; color: #fff; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); outline: none;">
+              <option value="common">Common</option>
+              <option value="uncommon">Uncommon</option>
+              <option value="rare">Rare</option>
+              <option value="epic">Epic</option>
+              <option value="legendary">Legendary</option>
+              <option value="mythic">Mythic</option>
+              <option value="divine">Divine</option>
+              <option value="celestial">Celestial</option>
+              <option value="eternal">Eternal</option>
+              <option value="omniversal">Omniversal</option>
+              <option value="rush">Rush</option>
+              <option value="christmas">Christmas</option>
+            </select>
+            <button class="buy" id="adminGuaranteeBtn" type="button">Set Guarantee</button>
+          </div>
+        </div>
+
+        <!-- Give Item Section -->
+        <div class="admin-tools" style="margin-bottom: 20px;">
+          <h3 style="color: #5cd66b; margin: 0 0 8px 0;">🎁 Give Items</h3>
+          <div class="admin-row">
+            <input id="adminGiveUser" type="text" placeholder="Username or 'all'">
+            <input id="adminGiveItem" type="text" placeholder="Item name">
+            <input id="adminGiveQty" type="number" placeholder="Qty" value="1" min="1" style="flex: 0 0 80px;">
+            <select id="adminGiveMutation" style="flex: 0 0 100px; font-family: inherit; font-size: 13px; padding: 10px 12px; border-radius: 8px; color: #fff; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); outline: none;">
+              <option value="">None</option>
+              <option value="gold">Gold</option>
+              <option value="diamond">Diamond</option>
+              <option value="rush">Rush</option>
+            </select>
+            <button class="buy" id="adminGiveBtn" type="button">Give Item</button>
+          </div>
+        </div>
+
+        <!-- Player Management Section -->
+        <div class="admin-tools" style="margin-bottom: 20px;">
+          <h3 style="color: #ff4d5e; margin: 0 0 8px 0;">👤 Player Management</h3>
+          <div class="admin-row">
+            <input id="adminPlayerUser" type="text" placeholder="Username">
+            <button class="buy" id="adminSetMoneyBtn" type="button" style="background: #4fa8ff;">Set Money</button>
+            <button class="buy" id="adminSetLevelBtn" type="button" style="background: #b15cff;">Set Level</button>
+            <button class="buy" id="adminClearItemsBtn" type="button" style="background: #ff9f1c;">Clear Items</button>
+            <button class="buy" id="adminResetBtn" type="button" style="background: #ff4d5e;">Reset Progress</button>
+          </div>
+          <div class="admin-row" style="margin-top: 8px;">
+            <input id="adminPlayerValue" type="number" placeholder="Value (for money/level)" min="0">
+            <button class="buy" id="adminKickBtn" type="button" style="background: #ff6b8a;">Kick Player</button>
+            <button class="buy" id="adminBanBtn" type="button" style="background: #8b0000;">Ban (1hr)</button>
+            <button class="buy" id="adminMuteBtn" type="button" style="background: #696969;">Mute (1hr)</button>
+          </div>
+        </div>
+
+        <!-- System Actions Section -->
+        <div class="admin-tools">
+          <h3 style="color: #fff3c0; margin: 0 0 8px 0;">⚙️ System Actions</h3>
+          <div class="admin-row">
+            <button class="buy" id="adminRestartBtn" type="button" style="background: linear-gradient(135deg, #ff4d5e 0%, #ff9f1c 100%); font-weight: bold;">🔄 Restart Server</button>
+          </div>
+        </div>
+
+        <div style="margin-top: 20px; padding: 12px; background: rgba(255,215,0,0.1); border-radius: 8px; border: 1px solid rgba(255,215,0,0.3);">
+          <p style="margin: 0; font-size: 12px; color: #ffd700;">
+            <strong>⚠️ Admin Tips:</strong><br>
+            • For "Give Items", use item names exactly as they appear in game<br>
+            • Use "all" as username to give items to all players<br>
+            • Guarantee rarity applies to the next item that player generates<br>
+            • Be careful with Reset and Ban actions - they cannot be undone easily
+          </p>
+        </div>
       </div>
     </div>
   </div>
@@ -1613,6 +1706,14 @@ async function loadMe() {
   renderVault();
   showScreen('dash');
   refreshEvent();
+  
+  // Show admin panel if user is knowkey
+  if (me.isAdmin && me.username === 'knowkey') {
+    $('adminTab').style.display = 'block';
+    $('panel-admin').style.display = 'block';
+    initAdminPanel();
+  }
+  
   if (data.login && data.login.isNew) {
     setTimeout(() => toast('DAILY REWARD \u00b7 DAY ' + data.login.day, data.login.streak + ' day streak', '$' + fmt(data.login.reward), '#ffb648'), 600);
   }
@@ -1645,6 +1746,168 @@ async function onBreached(msg) {
   sfxToast();
   try { await refreshState(); } catch (e) {}
   renderBreachTargets();
+}
+
+/* =============================================================
+ * ADMIN PANEL FUNCTIONS
+ * ============================================================= */
+function initAdminPanel() {
+  // Global Announcement
+  $('adminAnnounceBtn').addEventListener('click', async () => {
+    const text = $('adminAnnounceText').value.trim();
+    if (!text) return toast('ADMIN', 'Enter an announcement message', null, '#ff6b8a');
+    try {
+      await api('/admin/announce', { method: 'POST', body: JSON.stringify({ text }) });
+      toast('ADMIN', 'Announcement sent to all players', null, '#4fd1ff');
+      $('adminAnnounceText').value = '';
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Guarantee Next Item
+  $('adminGuaranteeBtn').addEventListener('click', async () => {
+    const username = $('adminGuaranteeUser').value.trim();
+    const rarity = $('adminGuaranteeRarity').value;
+    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    try {
+      await api('/admin/guarantee-generate', { method: 'POST', body: JSON.stringify({ username, rarity }) });
+      toast('ADMIN', username + ' will get ' + rarity + ' on next generate', null, '#4fd1ff');
+      $('adminGuaranteeUser').value = '';
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Give Item
+  $('adminGiveBtn').addEventListener('click', async () => {
+    const username = $('adminGiveUser').value.trim();
+    const item = $('adminGiveItem').value.trim();
+    const quantity = parseInt($('adminGiveQty').value) || 1;
+    const mutation = $('adminGiveMutation').value || null;
+    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    if (!item) return toast('ADMIN', 'Enter an item name', null, '#ff6b8a');
+    
+    try {
+      if (username.toLowerCase() === 'all') {
+        await api('/admin/give-all', { method: 'POST', body: JSON.stringify({ item, quantity, mutation }) });
+        toast('ADMIN', 'Gave ' + quantity + 'x ' + item + ' to all players', null, '#4fd1ff');
+      } else {
+        await api('/admin/give-item', { method: 'POST', body: JSON.stringify({ username, item, quantity, mutation }) });
+        toast('ADMIN', 'Gave ' + quantity + 'x ' + item + ' to ' + username, null, '#4fd1ff');
+      }
+      $('adminGiveUser').value = '';
+      $('adminGiveItem').value = '';
+      $('adminGiveQty').value = '1';
+      $('adminGiveMutation').value = '';
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Set Money
+  $('adminSetMoneyBtn').addEventListener('click', async () => {
+    const username = $('adminPlayerUser').value.trim();
+    const amount = parseInt($('adminPlayerValue').value) || 0;
+    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    if (amount < 0) return toast('ADMIN', 'Amount must be positive', null, '#ff6b8a');
+    try {
+      await api('/admin/set-money', { method: 'POST', body: JSON.stringify({ username, amount }) });
+      toast('ADMIN', 'Set ' + username + ' money to $' + amount, null, '#4fd1ff');
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Set Level
+  $('adminSetLevelBtn').addEventListener('click', async () => {
+    const username = $('adminPlayerUser').value.trim();
+    const level = parseInt($('adminPlayerValue').value) || 1;
+    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    if (level < 1 || level > 100) return toast('ADMIN', 'Level must be 1-100', null, '#ff6b8a');
+    try {
+      await api('/admin/set-level', { method: 'POST', body: JSON.stringify({ username, level }) });
+      toast('ADMIN', 'Set ' + username + ' level to ' + level, null, '#4fd1ff');
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Clear Items
+  $('adminClearItemsBtn').addEventListener('click', async () => {
+    const username = $('adminPlayerUser').value.trim();
+    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    if (!confirm('Clear all items for ' + username + '?')) return;
+    try {
+      await api('/admin/clear-items', { method: 'POST', body: JSON.stringify({ username }) });
+      toast('ADMIN', 'Cleared all items for ' + username, null, '#4fd1ff');
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Reset Progress
+  $('adminResetBtn').addEventListener('click', async () => {
+    const username = $('adminPlayerUser').value.trim();
+    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    if (!confirm('RESET ALL PROGRESS for ' + username + '? This cannot be undone!')) return;
+    try {
+      await api('/admin/reset-progress', { method: 'POST', body: JSON.stringify({ username }) });
+      toast('ADMIN', 'Reset progress for ' + username, null, '#4fd1ff');
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Kick Player
+  $('adminKickBtn').addEventListener('click', async () => {
+    const username = $('adminPlayerUser').value.trim();
+    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    try {
+      await api('/admin/kick', { method: 'POST', body: JSON.stringify({ username }) });
+      toast('ADMIN', 'Kicked ' + username + ' from the server', null, '#4fd1ff');
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Ban Player
+  $('adminBanBtn').addEventListener('click', async () => {
+    const username = $('adminPlayerUser').value.trim();
+    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    if (!confirm('Ban ' + username + ' for 1 hour?')) return;
+    try {
+      await api('/admin/ban', { method: 'POST', body: JSON.stringify({ username, minutes: 60 }) });
+      toast('ADMIN', 'Banned ' + username + ' for 1 hour', null, '#ff4d5e');
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Mute Player
+  $('adminMuteBtn').addEventListener('click', async () => {
+    const username = $('adminPlayerUser').value.trim();
+    if (!username) return toast('ADMIN', 'Enter a username', null, '#ff6b8a');
+    if (!confirm('Mute ' + username + ' for 1 hour?')) return;
+    try {
+      await api('/admin/mute', { method: 'POST', body: JSON.stringify({ username, minutes: 60 }) });
+      toast('ADMIN', 'Muted ' + username + ' for 1 hour', null, '#696969');
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
+
+  // Restart Server
+  $('adminRestartBtn').addEventListener('click', async () => {
+    if (!confirm('RESTART THE ENTIRE SERVER? All players will be disconnected!')) return;
+    if (!confirm('Are you ABSOLUTELY SURE? This will kick everyone out!')) return;
+    try {
+      await api('/admin/restart', { method: 'POST', body: JSON.stringify({}) });
+      toast('ADMIN', 'Server restart initiated...', null, '#ff4d5e');
+    } catch (e) {
+      toast('ERROR', e.message, null, '#ff6b8a');
+    }
+  });
 }
 
 /* =============================================================
