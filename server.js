@@ -3537,6 +3537,8 @@ app.post('/api/admin/guarantee-generate', dbReady, auth, isAdmin, async (req, re
   const rarity = String((req.body && req.body.rarity) || '').trim().toLowerCase();
   const count = req.body && req.body.count ? Number(req.body.count) : null;
   
+  console.log('[admin guarantee-generate] username:', username, 'rarity:', rarity, 'count:', count);
+  
   if (!username) return res.status(400).json({ error: 'Username required' });
   if (!rarity) return res.status(400).json({ error: 'Rarity required' });
   const validRarities = RARITIES.map(r => r.key);
@@ -3547,14 +3549,16 @@ app.post('/api/admin/guarantee-generate', dbReady, auth, isAdmin, async (req, re
     if (username.toLowerCase() === 'all') {
       // Set guarantee for ALL players
       await client.query('UPDATE player_state SET guarantee_rarity = $1, updated_at = NOW()', [rarity]);
-      const { rowCount } = await client.query('SELECT COUNT(*) as count FROM player_state');
+      const { rows } = await client.query('SELECT COUNT(*) as count FROM player_state');
+      const affected = rows[0] ? Number(rows[0].count) : 0;
       client.release();
-      res.json({ ok: true, rarity, affected: rowCount });
+      console.log('[admin guarantee-generate] Set guarantee for ALL players:', affected);
+      res.json({ ok: true, rarity, affected });
     } else if (username.toLowerCase() === 'random') {
       // Set guarantee for N random players
       if (!count || count < 1) {
         client.release();
-        return res.status(400).json({ error: 'Count required for random mode' });
+        return res.status(400).json({ error: 'Count required for random mode (got: ' + count + ')' });
       }
       const { rows } = await client.query(
         'SELECT user_id FROM player_state ORDER BY RANDOM() LIMIT $1',
@@ -3569,6 +3573,8 @@ app.post('/api/admin/guarantee-generate', dbReady, auth, isAdmin, async (req, re
         'UPDATE player_state SET guarantee_rarity = $1, updated_at = NOW() WHERE user_id = ANY($2)',
         [rarity, userIds]
       );
+      
+      console.log('[admin guarantee-generate] Set guarantee for', userIds.length, 'random players:', userIds);
       
       // Notify the selected players
       for (const uid of userIds) {
@@ -3587,6 +3593,7 @@ app.post('/api/admin/guarantee-generate', dbReady, auth, isAdmin, async (req, re
       const id = u.rows[0].id;
       await client.query('UPDATE player_state SET guarantee_rarity = $2, updated_at = NOW() WHERE user_id = $1', [id, rarity]);
       client.release();
+      console.log('[admin guarantee-generate] Set guarantee for user', username, 'to', rarity);
       res.json({ ok: true, rarity });
     }
   } catch (e) {
