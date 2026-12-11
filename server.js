@@ -240,10 +240,12 @@ function generateMarketInventory() {
     for (let i = 0; i < Math.min(count, shuffled.length); i++) {
       const itemName = shuffled[i];
       const baseValue = ITEM_BASE[itemName] || 1;
+      const sellPrice = Math.round(baseValue * SELL_MULT); // What player gets when selling
       
-      // Shop price is 0.5x to 1.5x base value
-      const priceVariance = 0.5 + Math.random();
-      const shopPrice = Math.floor(baseValue * priceVariance);
+      // Shop price must be >= sell price to prevent profit arbitrage
+      // Price range: 1.0x to 2.5x the sell price (so player pays more than they'd get back)
+      const priceMultiplier = 1.0 + (Math.random() * 1.5);
+      const shopPrice = Math.floor(sellPrice * priceMultiplier);
       
       inventory.push({
         id: `${rarity.key}_${i}_${now}`,
@@ -251,7 +253,7 @@ function generateMarketInventory() {
         rarity: rarity.key,
         rarityColor: rarity.color,
         rarityIndex: idx,
-        shopPrice: Math.max(1, shopPrice),
+        shopPrice: Math.max(sellPrice, shopPrice), // Ensure never below sell price
         baseValue
       });
     }
