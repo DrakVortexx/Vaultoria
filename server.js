@@ -66,7 +66,7 @@ const ITEMS_BY_RARITY = {
   eternal: ["Infinity Heart","Eternal Singularity","Timebreak Relic","Unending Engine","Immortal Prism","Endlessness Core","Absolute Chrono Gear","Evernight Crystal","Eternal Crown","Last Light of Time"],
   omniversal: ["Omniversal Seed","Reality's Last Spark","Infinite Paradox","The First Singularity","Multiverse Heart","Absolute Infinity","The Unwritten World","Omniscient Core","The Final Constant","The Omniversal"],
   rush: ["Rushlight Capacitor","Velocity Core","Blitz Circuit","Hyperdrive Prism","Tempest Rush Engine"],
-  christmas: ["Candy Cane Shard","Frosted Circuit","Jingle Bell Alloy","Gingerbread Core","Snowglobe Prism","Tinsel Power Cell","Reindeer Flux Drive","North Star Fragment","Santa's Sigil","Christmas Miracle"]
+  christmas: ["Candy Cane Shard","Frosted Circuit","Jingle Bell Alloy","Gingerbread Core","Snowglobe Prism","Tinsel Power Cell","Reindeer Flux Drive","North Star Fragment","Santa's Sigil","Christmas Miracle","Yuletide Crown","Frostfire Star"]
 };
 // Per-item base value in currency. Sell value = base * mutation multiplier.
 const ITEM_BASE = {
@@ -81,7 +81,7 @@ const ITEM_BASE = {
   "Infinity Heart": 150000000, "Eternal Singularity": 200000000, "Timebreak Relic": 250000000, "Unending Engine": 300000000, "Immortal Prism": 400000000, "Endlessness Core": 500000000, "Absolute Chrono Gear": 650000000, "Evernight Crystal": 800000000, "Eternal Crown": 1000000000, "Last Light of Time": 1500000000,
   "Omniversal Seed": 2000000000, "Reality's Last Spark": 3000000000, "Infinite Paradox": 5000000000, "The First Singularity": 7500000000, "Multiverse Heart": 10000000000, "Absolute Infinity": 15000000000, "The Unwritten World": 20000000000, "Omniscient Core": 30000000000, "The Final Constant": 50000000000, "The Omniversal": 100000000000,
   "Rushlight Capacitor": 50, "Velocity Core": 250, "Blitz Circuit": 1500, "Hyperdrive Prism": 12000, "Tempest Rush Engine": 150000,
-  "Candy Cane Shard": 25, "Frosted Circuit": 60, "Jingle Bell Alloy": 150, "Gingerbread Core": 400, "Snowglobe Prism": 1000, "Tinsel Power Cell": 3000, "Reindeer Flux Drive": 10000, "North Star Fragment": 50000, "Santa's Sigil": 250000, "Christmas Miracle": 1000000
+  "Candy Cane Shard": 25, "Frosted Circuit": 60, "Jingle Bell Alloy": 150, "Gingerbread Core": 400, "Snowglobe Prism": 1000, "Tinsel Power Cell": 3000, "Reindeer Flux Drive": 10000, "North Star Fragment": 50000, "Santa's Sigil": 250000, "Christmas Miracle": 1000000, "Yuletide Crown": 240000000, "Frostfire Star": 40000000
 };
 const ITEM_RARITY = {};
 RARITIES.forEach((r, i) => (ITEMS_BY_RARITY[r.key] || []).forEach(it => { ITEM_RARITY[it] = i; }));
@@ -212,94 +212,6 @@ function vaultUsed(counts) {
   return n;
 }
 function shieldDuration(rebirths) { return SHIELD_BASE_SECONDS + Number(rebirths || 0) * SHIELD_PER_REBIRTH; }
-
-/* ---------------------------------------------------------------
- * Market Fluctuations - Speculative Items Shop
- * Buy items at shop price, they go into vault with metadata for
- * purchase price. Sell prices fluctuate hourly. Higher value items
- * have higher variance but also higher potential returns.
- * ------------------------------------------------------------- */
-let marketInventory = [];
-let marketNextReset = 0;
-const MARKET_RESET_INTERVAL = 3600000; // 1 hour
-
-function generateMarketInventory() {
-  const inventory = [];
-  const now = Date.now();
-  
-  // Generate 3-5 items per rarity tier (excluding event rarities)
-  RARITIES.forEach((rarity, idx) => {
-    if (rarity.weight === 0) return; // Skip event rarities
-    
-    const itemPool = ITEMS_BY_RARITY[rarity.key] || [];
-    if (!itemPool.length) return;
-    
-    const count = Math.floor(Math.random() * 3) + 3; // 3-5 items
-    const shuffled = [...itemPool].sort(() => Math.random() - 0.5);
-    
-    for (let i = 0; i < Math.min(count, shuffled.length); i++) {
-      const itemName = shuffled[i];
-      const baseValue = ITEM_BASE[itemName] || 1;
-      const sellPrice = Math.round(baseValue * SELL_MULT); // What player gets when selling
-      
-      // Shop price must be >= sell price to prevent profit arbitrage
-      // Price range: 1.0x to 2.5x the sell price (so player pays more than they'd get back)
-      const priceMultiplier = 1.0 + (Math.random() * 1.5);
-      const shopPrice = Math.floor(sellPrice * priceMultiplier);
-      
-      inventory.push({
-        id: `${rarity.key}_${i}_${now}`,
-        name: itemName,
-        rarity: rarity.key,
-        rarityColor: rarity.color,
-        rarityIndex: idx,
-        shopPrice: Math.max(sellPrice, shopPrice), // Ensure never below sell price
-        baseValue
-      });
-    }
-  });
-  
-  return inventory;
-}
-
-function getCurrentSellPrice(purchasePrice, baseValue, rarityIndex) {
-  // Higher value = higher variance
-  // Calculate variance based on purchase price tiers
-  let variance;
-  if (purchasePrice < 100) {
-    variance = 0.5 + Math.random() * 1.5; // 0.5x to 2x (small gains/losses)
-  } else if (purchasePrice < 1000) {
-    variance = 0.3 + Math.random() * 2.7; // 0.3x to 3x
-  } else if (purchasePrice < 10000) {
-    variance = 0.2 + Math.random() * 4.8; // 0.2x to 5x
-  } else if (purchasePrice < 100000) {
-    variance = 0.1 + Math.random() * 7.9; // 0.1x to 8x
-  } else if (purchasePrice < 1000000) {
-    variance = 0.05 + Math.random() * 12; // 0.05x to 12x
-  } else if (purchasePrice < 10000000) {
-    variance = 0.01 + Math.random() * 20; // 0.01x to 20x
-  } else {
-    variance = 0.005 + Math.random() * 50; // 0.005x to 50x (massive gambles)
-  }
-  
-  // Rarity also adds to potential gains (higher rarity = better odds)
-  const rarityBonus = 1 + (rarityIndex * 0.1);
-  
-  return Math.floor(purchasePrice * variance * rarityBonus);
-}
-
-// Initialize market on server start
-function initMarket() {
-  marketInventory = generateMarketInventory();
-  marketNextReset = Date.now() + MARKET_RESET_INTERVAL;
-}
-
-function checkMarketReset() {
-  if (Date.now() >= marketNextReset) {
-    marketInventory = generateMarketInventory();
-    marketNextReset = Date.now() + MARKET_RESET_INTERVAL;
-  }
-}
 
 /* ---------------------------------------------------------------
  * Market & Breach.
@@ -1383,13 +1295,11 @@ app.post('/api/shield', dbReady, auth, async (req, res) => {
 
 app.get('/api/market', dbReady, auth, async (req, res) => {
   try {
-    checkMarketReset(); // Check if we need to refresh inventory
-    
     const st = await stateFor(pool, req.user.id);
     const now = Date.now();
     const nextOk = (lastBreach.get(req.user.id) || 0) + BREACH_COOLDOWN_MS;
     const cooldown = nextOk > now ? nextOk - now : 0;
-    
+
     res.json({
       items: [{
         id: 'breach',
@@ -1398,9 +1308,7 @@ app.get('/api/market', dbReady, auth, async (req, res) => {
         price: breachPrice(st.level),
         owned: Number(st.breaches || 0),
         cooldown
-      }],
-      speculative: marketInventory,
-      nextReset: marketNextReset
+      }]
     });
   } catch (e) {
     console.error('[market]', e.message);
@@ -1421,50 +1329,6 @@ app.post('/api/market/buy', dbReady, auth, rateLimit('market_buy', 10, 60000), a
     res.json({ ok: true, price, state: publicState(fresh) });
   } catch (e) {
     console.error('[market-buy]', e.message);
-    res.status(500).json({ error: 'Could not complete purchase' });
-  }
-});
-
-app.post('/api/market/speculative/buy', dbReady, auth, rateLimit('spec_buy', 20, 60000), async (req, res) => {
-  try {
-    checkMarketReset();
-    
-    const body = req.body || {};
-    const itemId = String(body.itemId || '');
-    
-    // Find the item in market inventory
-    const marketItem = marketInventory.find(i => i.id === itemId);
-    if (!marketItem) {
-      return res.status(400).json({ error: 'Item no longer available' });
-    }
-    
-    const st = await stateForUpdate(pool, req.user.id);
-    const price = marketItem.shopPrice;
-    
-    if (Number(st.money || 0) < price) {
-      return res.status(400).json({ error: 'Not enough money' });
-    }
-    
-    // Check vault capacity
-    const counts = st.counts || {};
-    if (vaultUsed(counts) >= vaultCap(st.rebirths)) {
-      return res.status(400).json({ error: 'Vault is full' });
-    }
-    
-    // Create a special key for speculative items: "SPEC|purchasePrice|rarityIndex|itemName"
-    const specKey = `SPEC|${price}|${marketItem.rarityIndex}|${marketItem.name}`;
-    const newCounts = { ...counts };
-    newCounts[specKey] = (Number(newCounts[specKey]) || 0) + 1;
-    
-    await pool.query(
-      'UPDATE player_state SET money = money - $2, counts = $3, updated_at = NOW() WHERE user_id = $1',
-      [req.user.id, price, JSON.stringify(newCounts)]
-    );
-    
-    const fresh = await stateFor(pool, req.user.id);
-    res.json({ ok: true, price, item: marketItem.name, state: publicState(fresh) });
-  } catch (e) {
-    console.error('[speculative-buy]', e.message);
     res.status(500).json({ error: 'Could not complete purchase' });
   }
 });
@@ -4254,14 +4118,12 @@ setInterval(() => {
 initDb()
   .then(() => {
     if (stripe) ensurePromoCoupon().catch(e => console.error('[store] promo setup:', e.message));
-    initMarket(); // Initialize market inventory
-    console.log('[market] initialized with ' + marketInventory.length + ' items');
     server.listen(PORT, () => console.log('[vaultoria] listening on port ' + PORT));
   })
   .catch(err => {
     console.error('[vaultoria] failed to init DB:', err.message);
-    initMarket(); // Still initialize market even if DB fails
     server.listen(PORT, () => console.log('[vaultoria] listening on port ' + PORT + ' (database unavailable)'));
   });
 
 process.on('SIGTERM', () => { server.close(() => process.exit(0)); });
+

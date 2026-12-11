@@ -1414,22 +1414,14 @@
         <button class="x" data-close="marketModal" type="button">&times;</button>
       </div>
       <div class="tabs">
-        <button class="tab active" data-mtab="shop" type="button">Shop</button>
-        <button class="tab" data-mtab="speculative" type="button">Speculative</button>
-        <button class="tab" data-mtab="breach" type="button">Breach</button>
-      </div>
-      <div id="mpanel-shop" class="panel active">
-        <div class="empty-note" style="padding:8px 4px 14px">One-time tools bought with cash. Prices scale with your level.</div>
-        <ul class="list" id="marketList"><li class="empty">Loading Market...</li></ul>
-      </div>
-      <div id="mpanel-speculative" class="panel">
-        <div class="empty-note" style="padding:8px 4px 14px">
-          <div style="margin-bottom:8px">Buy items at shop price — their value fluctuates every hour! Higher purchases = higher risk & reward.</div>
-          <div id="marketResetTimer" style="color:#ffb648;font-weight:700;font-size:13px;">Next reset: calculating...</div>
-        </div>
-        <ul class="list" id="speculativeList"><li class="empty">Loading inventory...</li></ul>
-      </div>
-      <div id="mpanel-breach" class="panel">
+                 <button class="tab active" data-mtab="shop" type="button">Shop</button>
+         <button class="tab" data-mtab="breach" type="button">Breach</button>
+       </div>
+       <div id="mpanel-shop" class="panel active">
+         <div class="empty-note" style="padding:8px 4px 14px">One-time tools bought with cash. Prices scale with your level.</div>
+         <ul class="list" id="marketList"><li class="empty">Loading Market...</li></ul>
+       </div>
+       <div id="mpanel-breach" class="panel">
         <div class="empty-note" style="padding:8px 4px 14px" id="breachStats">Buy a Breach in the Shop, then pick an online member of your world to raid. Shielded players are immune (your Breach is not spent).</div>
         <ul class="list" id="breachTargets"><li class="empty">No players online in this world.</li></ul>
       </div>
@@ -1581,7 +1573,7 @@ const ITEMS_BY_RARITY = {
   eternal: ["Infinity Heart","Eternal Singularity","Timebreak Relic","Unending Engine","Immortal Prism","Endlessness Core","Absolute Chrono Gear","Evernight Crystal","Eternal Crown","Last Light of Time"],
   omniversal: ["Omniversal Seed","Reality's Last Spark","Infinite Paradox","The First Singularity","Multiverse Heart","Absolute Infinity","The Unwritten World","Omniscient Core","The Final Constant","The Omniversal"],
   rush: ["Rushlight Capacitor","Velocity Core","Blitz Circuit","Hyperdrive Prism","Tempest Rush Engine"],
-  christmas: ["Candy Cane Shard","Frosted Circuit","Jingle Bell Alloy","Gingerbread Core","Snowglobe Prism","Tinsel Power Cell","Reindeer Flux Drive","North Star Fragment","Santa's Sigil","Christmas Miracle"]
+  christmas: ["Candy Cane Shard","Frosted Circuit","Jingle Bell Alloy","Gingerbread Core","Snowglobe Prism","Tinsel Power Cell","Reindeer Flux Drive","North Star Fragment","Santa's Sigil","Christmas Miracle","Yuletide Crown","Frostfire Star"]
 };
 const ITEM_BASE = {
   "Iron Scrap": 5, "Cracked Stone": 3, "Copper Wire": 8, "Coal Chunk": 6, "Rusty Bolt": 4, "Glass Shard": 7, "Faded Circuit": 12, "Dust Crystal": 10, "Scrap Metal": 9, "Empty Power Cell": 15,
@@ -1595,7 +1587,7 @@ const ITEM_BASE = {
   "Infinity Heart": 150000000, "Eternal Singularity": 200000000, "Timebreak Relic": 250000000, "Unending Engine": 300000000, "Immortal Prism": 400000000, "Endlessness Core": 500000000, "Absolute Chrono Gear": 650000000, "Evernight Crystal": 800000000, "Eternal Crown": 1000000000, "Last Light of Time": 1500000000,
   "Omniversal Seed": 2000000000, "Reality's Last Spark": 3000000000, "Infinite Paradox": 5000000000, "The First Singularity": 7500000000, "Multiverse Heart": 10000000000, "Absolute Infinity": 15000000000, "The Unwritten World": 20000000000, "Omniscient Core": 30000000000, "The Final Constant": 50000000000, "The Omniversal": 100000000000,
   "Rushlight Capacitor": 50, "Velocity Core": 250, "Blitz Circuit": 1500, "Hyperdrive Prism": 12000, "Tempest Rush Engine": 150000,
-  "Candy Cane Shard": 25, "Frosted Circuit": 60, "Jingle Bell Alloy": 150, "Gingerbread Core": 400, "Snowglobe Prism": 1000, "Tinsel Power Cell": 3000, "Reindeer Flux Drive": 10000, "North Star Fragment": 50000, "Santa's Sigil": 250000, "Christmas Miracle": 1000000
+  "Candy Cane Shard": 25, "Frosted Circuit": 60, "Jingle Bell Alloy": 150, "Gingerbread Core": 400, "Snowglobe Prism": 1000, "Tinsel Power Cell": 3000, "Reindeer Flux Drive": 10000, "North Star Fragment": 50000, "Santa's Sigil": 250000, "Christmas Miracle": 1000000, "Yuletide Crown": 240000000, "Frostfire Star": 40000000
 };
 const EVENTS = [
   { key: 'rush', name: 'Rush Week', startMonth: 11, startDay: 20, endMonth: 11, endDay: 30, color: '#ff9f1c', theme: 'rush-week', items: ITEMS_BY_RARITY.rush, desc: 'Limited Rush items drop from the generator, and every generate has a 5% chance to roll the Rush mutation on any item.' },
@@ -4203,12 +4195,10 @@ document.querySelectorAll('.tab[data-mtab]').forEach(tab => tab.addEventListener
   tab.classList.add('active');
   $('mpanel-' + tab.dataset.mtab).classList.add('active');
   if (tab.dataset.mtab === 'shop') renderMarket();
-  else if (tab.dataset.mtab === 'speculative') renderSpeculative();
   else renderBreachTargets();
 }));
 
 let marketData = null;
-let speculativeUpdateInterval = null;
 
 async function renderMarket() {
   const list = $('marketList');
@@ -4241,91 +4231,6 @@ async function buyMarketItem(id) {
     state = r.state; sfxBuy();
     toast('PURCHASED', 'Breach added to your arsenal', '$' + fmt(r.price), '#ffb648');
     renderVault(); renderMarket(); renderBreachTargets();
-  } catch (err) { toast('OOPS', err.message, null, '#ff6b8a'); }
-}
-
-async function renderSpeculative() {
-  const list = $('speculativeList');
-  if (!state) return;
-  $('mMoney').textContent = '$' + fmt(state.money);
-  list.innerHTML = '<li class="empty">Loading inventory...</li>';
-  
-  // Clear any existing interval
-  if (speculativeUpdateInterval) clearInterval(speculativeUpdateInterval);
-  
-  try {
-    if (!marketData) marketData = await api('/market');
-    
-    // Update reset timer
-    function updateTimer() {
-      const now = Date.now();
-      const remaining = marketData.nextReset - now;
-      if (remaining <= 0) {
-        $('marketResetTimer').textContent = 'Resetting...';
-        // Refresh data
-        api('/market').then(data => {
-          marketData = data;
-          renderSpeculative();
-        });
-      } else {
-        const mins = Math.floor(remaining / 60000);
-        const secs = Math.floor((remaining % 60000) / 1000);
-        $('marketResetTimer').textContent = 'Next reset: ' + mins + 'm ' + secs + 's';
-      }
-    }
-    updateTimer();
-    speculativeUpdateInterval = setInterval(updateTimer, 1000);
-    
-    list.innerHTML = '';
-    const items = marketData.speculative || [];
-    
-    if (!items.length) {
-      list.innerHTML = '<li class="empty">No items available</li>';
-      return;
-    }
-    
-    // Group by rarity
-    const byRarity = {};
-    items.forEach(it => {
-      if (!byRarity[it.rarity]) byRarity[it.rarity] = [];
-      byRarity[it.rarity].push(it);
-    });
-    
-    // Render each rarity group
-    for (const rarity in byRarity) {
-      const rarityItems = byRarity[rarity];
-      const color = rarityItems[0].rarityColor;
-      
-      // Rarity header
-      const header = document.createElement('li');
-      header.style.cssText = 'padding:8px 12px;background:rgba(0,0,0,0.3);border-left:3px solid ' + color + ';margin-top:8px;';
-      header.innerHTML = '<span style="color:' + color + ';font-weight:800;font-size:13px;text-transform:uppercase">' + esc(rarity) + '</span>';
-      list.appendChild(header);
-      
-      // Items in this rarity
-      for (const it of rarityItems) {
-        const li = document.createElement('li');
-        li.innerHTML =
-          '<span class="item-left"><span class="item-name" style="color:' + color + '">' + esc(it.name) + '</span>' +
-          '<span style="font-size:11px;color:#8b93bd">Speculative Investment</span></span>' +
-          '<span class="item-right"><button class="mini-btn" data-spec-buy="' + esc(it.id) + '">BUY $' + fmt(it.shopPrice) + '</button></span>';
-        const btn = li.querySelector('[data-spec-buy]');
-        btn.disabled = state.money < it.shopPrice;
-        btn.addEventListener('click', () => buySpeculativeItem(it));
-        list.appendChild(li);
-      }
-    }
-  } catch (err) { 
-    list.innerHTML = '<li class="empty">' + esc(err.message) + '</li>'; 
-  }
-}
-
-async function buySpeculativeItem(item) {
-  try {
-    const r = await api('/market/speculative/buy', { method: 'POST', body: JSON.stringify({ itemId: item.id }) });
-    state = r.state; sfxBuy();
-    toast('INVESTED', item.name + ' added to vault', '$' + fmt(r.price), item.rarityColor);
-    renderVault(); renderSpeculative();
   } catch (err) { toast('OOPS', err.message, null, '#ff6b8a'); }
 }
 
