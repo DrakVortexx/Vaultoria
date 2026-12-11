@@ -51,8 +51,10 @@ CREATE TABLE IF NOT EXISTS player_state (
 -- live users/worlds maps in server.js are the source of truth at runtime;
 -- these tables only restore them on boot. Names are server-side only.
 CREATE TABLE IF NOT EXISTS worlds (
-  id         INTEGER PRIMARY KEY,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  id            INTEGER PRIMARY KEY,
+  peaceful      BOOLEAN     NOT NULL DEFAULT FALSE,
+  owner_id      INTEGER,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS world_members (
@@ -138,6 +140,8 @@ ALTER TABLE users            ADD COLUMN IF NOT EXISTS muted_until   TIMESTAMPTZ;
 
 -- Remove world names from database (server-side only now)
 ALTER TABLE worlds            DROP COLUMN IF EXISTS name;
+ALTER TABLE worlds            ADD COLUMN IF NOT EXISTS peaceful      BOOLEAN     NOT NULL DEFAULT FALSE;
+ALTER TABLE worlds            ADD COLUMN IF NOT EXISTS owner_id      INTEGER;
 
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS money         BIGINT      NOT NULL DEFAULT 0;
 ALTER TABLE player_state     ADD COLUMN IF NOT EXISTS level         INTEGER     NOT NULL DEFAULT 1;

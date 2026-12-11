@@ -416,9 +416,9 @@ async function cachedUntil(cache, userId, col) {
   return until;
 }
 
-function createWorld(name) {
+function createWorld(name, peaceful = false, ownerId = null) {
   const id = nextWorldId++;
-  const w = { id, name: (String(name || '').trim().slice(0, 40) || ('World ' + id)), members: new Map() };
+  const w = { id, name: (String(name || '').trim().slice(0, 40) || ('World ' + id)), peaceful: !!peaceful, ownerId: ownerId || null, members: new Map() };
   worlds.set(id, w);
   persistWorld(w);
   return w;
@@ -428,8 +428,8 @@ async function persistWorld(w) {
   if (!DATABASE_URL) return;
   try {
     await pool.query(
-      'INSERT INTO worlds (id) VALUES ($1) ON CONFLICT (id) DO NOTHING',
-      [w.id]
+      'INSERT INTO worlds (id, peaceful, owner_id) VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE SET peaceful = EXCLUDED.peaceful, owner_id = EXCLUDED.owner_id',
+      [w.id, w.peaceful || false, w.ownerId || null]
     );
   } catch (e) { console.error('[worlds save]', e.message); }
 }
@@ -461,7 +461,7 @@ function removeFromWorld(uid) {
   }
 }
 function worldPublic(w) {
-  return { id: w.id, members: w.members.size, capacity: SERVER_CAPACITY };
+  return { id: w.id, members: w.members.size, capacity: SERVER_CAPACITY, peaceful: !!w.peaceful, ownerId: w.ownerId };
 }
 function freeSlot(w) {
   const used = new Set(w.members.values());
@@ -2677,8 +2677,10 @@ app.post('/api/servers/join', dbReady, auth, async (req, res) => {
   // Remove user from any existing world first
   removeFromWorld(req.user.id);
 
-  // Find a server with free space
+  // Find a server with free space (skip peaceful worlds unless you're the owner)
   for (const w of worlds.values()) {
+    // Skip peaceful worlds that belong to other users
+    if (w.peaceful && w.ownerId !== req.user.id) continue;
     const slot = freeSlot(w);
     if (slot >= 0) {
       w.members.set(req.user.id, slot);
@@ -2709,6 +2711,12 @@ app.post('/api/servers/:id/join', dbReady, auth, async (req, res) => {
   const sid = parseInt(req.params.id, 10);
   const w = worlds.get(sid);
   if (!w) return res.status(404).json({ error: 'That world is unavailable' });
+
+  // Prevent joining peaceful worlds unless you're the owner
+  if (w.peaceful && w.ownerId !== req.user.id) {
+    return res.status(403).json({ error: 'That is a peaceful world. Only the owner can join.' });
+  }
+
   let slot = w.members.get(req.user.id);
   if (slot == null) {
     slot = freeSlot(w);
@@ -2751,6 +2759,84 @@ app.post('/api/servers/:id/leave', dbReady, auth, (req, res) => {
   }
   broadcastMembers(sid).catch(() => {});
   res.json({ ok: true });
+});
+
+// Join a peaceful world - costs 5% of current balance
+app.post('/api/servers/peaceful/join', dbReady, auth, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // Get current balance
+    const { rows: [state] } = await client.query(
+      'SELECT money FROM player_state WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    if (!state) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Player state not found' });
+    }
+
+    const currentMoney = Number(state.money || 0);
+    const cost = Math.floor(currentMoney * 0.05);
+
+    if (currentMoney < cost) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Not enough money to join peaceful world' });
+    }
+
+    // Deduct 5% of balance
+    await client.query(
+      'UPDATE player_state SET money = money - $1, updated_at = NOW() WHERE user_id = $2',
+      [cost, req.user.id]
+    );
+
+    // Remove user from any existing world first
+    removeFromWorld(req.user.id);
+
+    // Check if user already has a peaceful world
+    let existingWorld = null;
+    for (const w of worlds.values()) {
+      if (w.peaceful && w.ownerId === req.user.id) {
+        existingWorld = w;
+        break;
+      }
+    }
+
+    let targetWorld;
+    if (existingWorld) {
+      // Rejoin existing peaceful world
+      targetWorld = existingWorld;
+    } else {
+      // Create new peaceful world
+      targetWorld = createWorld('Peaceful World', true, req.user.id);
+    }
+
+    const slot = freeSlot(targetWorld);
+    if (slot < 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Peaceful world is full' });
+    }
+
+    targetWorld.members.set(req.user.id, slot);
+    persistWorldMember(targetWorld.id, req.user.id, slot);
+
+    // Set shield to 1:50 when joining
+    await client.query(
+      'UPDATE player_state SET shield_until = NOW() + INTERVAL \'110 seconds\', updated_at = NOW() WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    await client.query('COMMIT');
+    res.json({ ok: true, slot, serverId: targetWorld.id, cost });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    console.error('[peaceful join]', e.message);
+    res.status(500).json({ error: 'Could not join peaceful world' });
+  } finally {
+    client.release();
+  }
 });
 
 app.get('/api/servers/:id/members', dbReady, auth, async (req, res) => {
