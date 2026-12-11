@@ -1021,7 +1021,7 @@
         <ul class="list" id="codexList"><li class="empty">Loading codex...</li></ul>
       </div>
 
-      <div id="panel-admin" class="panel" style="display:none;">
+      <div id="panel-admin" class="panel">
         <div class="inv-head">
           <h2>⚡ Admin Control Panel</h2>
           <span class="inv-worth">knowkey</span>
@@ -1838,10 +1838,9 @@ async function loadMe() {
   showScreen('dash');
   refreshEvent();
   
-  // Show admin panel if user is knowkey
+  // Show admin tab if user is knowkey (panel visibility handled by tab system)
   if (me.isAdmin && me.username === 'knowkey') {
     $('adminTab').style.display = 'block';
-    $('panel-admin').style.display = 'block';
     initAdminPanel();
   }
   
