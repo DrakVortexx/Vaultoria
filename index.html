@@ -2,19 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Vaultoria</title>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%236d4dff'/%3E%3Cstop offset='50%25' stop-color='%23b14dff'/%3E%3Cstop offset='100%25' stop-color='%23ff5c8a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='12' fill='url(%23g)'/%3E%3Cpath d='M18 16 L32 48 L46 16 L40 16 L32 34 L24 16 Z' fill='%23fff' opacity='0.9'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     color: #e1e4f0;
     background: #0a0b14;
     overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
+  button, input, select, textarea { font: inherit; }
+  button { touch-action: manipulation; }
   body::before {
     content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
     background: 
@@ -24,7 +33,7 @@
   }
   .hidden { display: none !important; }
 
-  #game { position: fixed; inset: 0; display: block; z-index: 0; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; z-index: 0; touch-action: none; }
 
   /* ---------- shared bits ---------- */
   .btn {
@@ -61,9 +70,10 @@
   .err { color: #ef4444; font-size: 13px; min-height: 18px; font-weight: 500; }
 
   /* ---------- screens ---------- */
-  .screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   .screen:not(.hidden) { animation: screenIn 0.3s ease both; }
   @keyframes screenIn { from { opacity: 0; } }
+  body.game-active #authScreen, body.game-active #dashScreen { overflow: hidden; }
 
   /* auth */
   #authScreen {
@@ -297,11 +307,12 @@
   /* ---------- game HUD ---------- */
   #gameHud { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
   .hud-bar {
-    position: absolute; top: 0; left: 0; right: 0; height: 62px;
-    display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 18px;
-    background: linear-gradient(180deg, rgba(5,6,15,0.92), rgba(5,6,15,0)); pointer-events: none;
+    position: absolute; top: 0; left: 0; right: 0; min-height: 62px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 18px;
+    padding-top: calc(10px + env(safe-area-inset-top)); padding-left: calc(18px + env(safe-area-inset-left)); padding-right: calc(18px + env(safe-area-inset-right));
+    background: linear-gradient(180deg, rgba(5,6,15,0.94), rgba(5,6,15,0)); pointer-events: none;
   }
-  .hud-left, .hud-right { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
+  .hud-left, .hud-right { display: flex; align-items: center; gap: 10px; pointer-events: auto; flex-wrap: wrap; }
   .hud-center { display: flex; align-items: center; gap: 8px; color: #c3c8e6; font-size: 13px; font-weight: 600; pointer-events: none; }
   .hud-center .dot { width: 7px; height: 7px; border-radius: 50%; background: #7bdc78; box-shadow: 0 0 10px #7bdc78; }
   .boss-bar {
@@ -384,15 +395,16 @@
   body.wz-arena::after { display: none; }
 
   #hint {
-    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
     z-index: 4; pointer-events: none; font-size: 13px; letter-spacing: 1px; color: #8b93bd;
-    background: rgba(5,6,15,0.6); padding: 9px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08);
+    background: rgba(5,6,15,0.68); padding: 9px 18px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08);
+    max-width: calc(100vw - 24px); text-align: center;
   }
   #zone { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 4; pointer-events: none;
     font-size: 14px; font-weight: 700; letter-spacing: 5px; text-transform: uppercase; color: #9fb4ff; opacity: 0.75; }
 
   /* chat */
-  #chatBox { position: fixed; right: 16px; bottom: 16px; z-index: 5; width: 280px; pointer-events: none; }
+  #chatBox { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 5; width: min(280px, calc(100vw - 32px)); pointer-events: none; }
   #chatLog { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; scrollbar-width: thin; }
   .chat-line { font-size: 12px; color: #c3c8e6; background: rgba(5,6,15,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 5px 10px; }
   .chat-line b { color: #b98bff; }
@@ -404,8 +416,8 @@
   /* ---------- mobile controls ---------- */
   #mobileControls { position: fixed; inset: 0; z-index: 8; pointer-events: none; }
   #joystick {
-    position: absolute; left: 22px; bottom: 26px; width: 132px; height: 132px; border-radius: 50%;
-    background: radial-gradient(circle at 50% 50%, rgba(124,92,255,0.16), rgba(5,6,15,0.5));
+    position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(22px, calc(env(safe-area-inset-bottom) + 10px)); width: 132px; height: 132px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, rgba(124,92,255,0.18), rgba(5,6,15,0.58));
     border: 2px solid rgba(255,255,255,0.16); pointer-events: auto; touch-action: none;
     box-shadow: 0 8px 30px rgba(0,0,0,0.45);
   }
@@ -415,34 +427,35 @@
     box-shadow: 0 6px 20px rgba(124,92,255,0.55); pointer-events: none; will-change: transform;
   }
   #mobileEBtn {
-    position: absolute; right: 24px; bottom: 104px; width: 84px; height: 84px; border-radius: 50%;
+    position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(110px, calc(env(safe-area-inset-bottom) + 96px)); width: 88px; height: 88px; border-radius: 50%;
     font-family: inherit; font-weight: 800; font-size: 30px; color: #fff; cursor: pointer;
     background: linear-gradient(135deg, #ffb648, #ff5c8a); border: 2px solid rgba(255,255,255,0.3);
     box-shadow: 0 8px 26px rgba(255,120,90,0.5); pointer-events: auto; touch-action: none;
   }
   #mobileEBtn:active { transform: scale(0.94); }
   #mobileActions {
-    position: absolute; right: 16px; bottom: 204px; width: 132px; pointer-events: none;
+    position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(210px, calc(env(safe-area-inset-bottom) + 196px)); width: 144px; pointer-events: none;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
   }
   .mobile-action {
-    display: inline-block; vertical-align: top; width: 63px; height: 44px; margin: 0 0 6px 6px;
-    font-family: inherit; font-weight: 800; font-size: 11px; letter-spacing: 1px; color: #fff;
-    background: rgba(11,13,29,0.88); border: 1px solid rgba(124,92,255,0.55); border-radius: 12px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.45); pointer-events: auto; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin: 0;
+    font-family: inherit; font-weight: 800; font-size: 11px; letter-spacing: 0.5px; color: #fff;
+    background: rgba(11,13,29,0.9); border: 1px solid rgba(124,92,255,0.55); border-radius: 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45); pointer-events: auto; cursor: pointer; padding: 0 6px;
   }
-  .mobile-action:nth-child(odd) { margin-left: 0; }
   .mobile-action:active { transform: scale(0.94); }
   .mobile-action.boss { border-color: rgba(255,92,138,0.65); color: #ff9ab5; }
 
   /* ---------- modals ---------- */
-  .modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5,8,20,0.75); backdrop-filter: blur(8px); }
+  .modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); background: rgba(5,8,20,0.75); backdrop-filter: blur(8px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .modal-card {
-    width: min(560px, 96vw); max-height: 94vh; overflow-y: auto; scrollbar-width: thin;
-    background: rgba(15,17,28,0.95); 
+    width: min(560px, 96vw); max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+    background: rgba(15,17,28,0.96); 
     border: 1px solid rgba(255,255,255,0.08); 
     border-radius: 16px; 
     padding: 24px;
     box-shadow: 0 24px 48px rgba(0,0,0,0.6);
+    margin: auto;
   }
   .modal { animation: modalFade 0.25s ease both; }
   @keyframes modalFade { from { opacity: 0; } }
@@ -912,30 +925,76 @@
   .event-value { font-size: 12px; font-weight: 700; color: #7bdc78; white-space: nowrap; }
 
   /* Responsive */
+  @media (max-width: 900px) {
+    .dash-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; padding: 0 14px; }
+    .dash-panel { width: min(920px, calc(100vw - 28px)); }
+    .modal-card.wide { width: min(760px, 96vw); }
+  }
   @media (max-width: 768px) {
-    .dash-grid { grid-template-columns: 1fr; }
-    .dash-card { padding: 20px 16px; }
-    .dc-icon { font-size: 28px; }
+    .brand { font-size: 30px; }
+    .brand.small { font-size: 18px; }
+    .dash-top { flex-wrap: wrap; padding: 12px 14px; padding-top: calc(12px + env(safe-area-inset-top)); gap: 10px; }
+    .dash-user { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .chip { padding: 6px 10px; font-size: 12px; }
+    .dash-grid { grid-template-columns: 1fr; margin: 16px auto; gap: 10px; padding: 0 12px; }
+    .dash-card { padding: 16px 14px; border-radius: 16px; }
+    .dc-icon { font-size: 28px; margin-bottom: 8px; }
     .dc-title { font-size: 18px; }
     .dc-desc { font-size: 12px; }
-    .dash-panel { padding: 16px; }
-    .customize-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
-    .modal { width: 92vw; max-height: 85vh; }
-    .modal-content { padding: 16px; }
-    .hud-bar { height: 56px; padding: 0 12px; }
-    .hud-btn { padding: 7px 12px; font-size: 12px; }
-    .boss-bar { width: 90vw; top: 70px; }
-    .boss-name { font-size: 11px; }
+    .dash-panel { width: calc(100vw - 24px); padding: 14px; margin: 0 auto 20px; }
+    .customize-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+    .modal { align-items: flex-end; padding: 10px; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    .modal-card, .modal-card.wide { width: 100%; max-width: 100%; max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: 18px; padding: 16px; }
+    .modal-head { position: sticky; top: 0; background: rgba(15,17,28,0.96); padding-bottom: 10px; margin-bottom: 14px; z-index: 2; }
+    .modal-title { font-size: 18px; }
+    .tabs { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { white-space: nowrap; flex: 0 0 auto; }
+    .hud-bar { min-height: 54px; padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top)); gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+    .hud-left { order: 1; flex: 1 1 auto; }
+    .hud-center { order: 3; width: 100%; justify-content: center; font-size: 11px; }
+    .hud-right { order: 2; margin-left: auto; gap: 6px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 2px; }
+    .hud-right::-webkit-scrollbar { display: none; }
+    .hud-btn { padding: 8px 10px; font-size: 11px; white-space: nowrap; flex: 0 0 auto; }
+    .boss-bar { width: calc(100vw - 24px); top: calc(78px + env(safe-area-inset-top)); padding: 8px 12px; }
+    .boss-name { font-size: 11px; letter-spacing: 1px; }
+    .boss-bar-bottom { flex-wrap: wrap; font-size: 10px; }
+    #zone { top: calc(64px + env(safe-area-inset-top)); font-size: 11px; letter-spacing: 3px; }
+    #hint { bottom: calc(172px + env(safe-area-inset-bottom)); font-size: 11px; padding: 8px 12px; width: max-content; }
+    #chatBox { display: none; }
+    .row { padding: 10px 2px; gap: 10px; }
+    .row .name { font-size: 14px; }
+    .inline-form { flex-direction: column; }
+    .inline-form input, .inline-form .btn { width: 100%; min-width: 0; }
+    .resource-bar { padding: 7px 10px; }
     .customize-option { padding: 12px 8px; }
     .co-name { font-size: 12px; }
+    .wz-top { top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 10px; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+    .wz-fighter { width: calc(50% - 4px); min-width: 0; padding: 8px 10px; }
+    .wz-center { order: -1; width: 100%; }
+    .wz-card { width: calc(100vw - 20px); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding: 16px; }
+    .wz-forfeit { right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); }
+    .wz-hint { bottom: calc(64px + env(safe-area-inset-bottom)); font-size: 10px; white-space: normal; width: calc(100vw - 20px); text-align: center; }
   }
   @media (max-width: 480px) {
-    .dash-grid { margin: 24px auto; }
-    .modal { width: 95vw; }
-    .modal-content { padding: 12px; }
-    .hud-left, .hud-right { gap: 6px; }
-    .hud-center { font-size: 11px; }
-    .customize-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+    .auth-card { width: min(440px, calc(100vw - 24px)); padding: 28px 18px; }
+    .dash-grid { margin: 12px auto; }
+    .dash-user .who { width: 100%; order: 3; }
+    .hud-right { gap: 4px; }
+    .hud-btn { padding: 7px 9px; font-size: 10px; }
+    .customize-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+    .vault-stats { grid-template-columns: 1fr; }
+    .product .row1 { flex-direction: column; align-items: flex-start; }
+    .buy { width: 100%; }
+    #mobileActions { width: 136px; gap: 6px; }
+    .mobile-action { font-size: 10px; min-height: 42px; }
+    #joystick { width: 118px; height: 118px; }
+    #mobileEBtn { width: 80px; height: 80px; font-size: 28px; }
+  }
+  @media (pointer: coarse) {
+    .hud-btn, .btn, .tab, .auth-tab, .x, .mobile-action, .buy, .sell-btn, .mini-btn { min-height: 44px; }
+    #hint { display: none; }
+    #chatBox { display: none !important; }
   }
 </style>
 </head>
@@ -2048,14 +2107,21 @@ async function api(path, opts) {
 /* =============================================================
  * SCREENS
  * ============================================================= */
+function syncMobileControls() {
+  const mc = $('mobileControls');
+  const show = !!(isMobile && inGame && !document.body.classList.contains('wz-arena') && !anyModalOpen());
+  if (mc) mc.classList.toggle('hidden', !show);
+  document.body.classList.toggle('touch-mode', !!isMobile);
+  document.body.classList.toggle('game-active', !!inGame);
+}
 function showScreen(name) {
   $('authScreen').classList.toggle('hidden', name !== 'auth');
   $('dashScreen').classList.toggle('hidden', name !== 'dash');
   $('gameHud').classList.toggle('hidden', name !== 'game');
-  const mc = $('mobileControls');
-  if (mc) mc.classList.toggle('hidden', !(name === 'game' && isMobile));
   inGame = (name === 'game');
   if (name !== 'game') closeAllModals();
+  syncMobileControls();
+  if (name === 'dash') window.scrollTo(0, 0);
 }
 
 /* =============================================================
@@ -2513,7 +2579,7 @@ function startWheelSpin(cb) {
 async function openWheel() {
   if (!inGame) return;
   closeAllModals();
-  $('wheelModal').classList.remove('hidden');
+  $('wheelModal').classList.remove('hidden'); syncMobileControls();
   $('wheelResult').innerHTML = '';
   renderWheelModal();
   await refreshEvent();
@@ -2828,6 +2894,15 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// App-like mobile behavior: prevent accidental page pan/zoom while playing.
+document.addEventListener('touchmove', (e) => {
+  if (!inGame) return;
+  if (e.target && e.target.closest && e.target.closest('input, textarea, select, .modal-card, #chatLog')) return;
+  e.preventDefault();
+}, { passive: false });
+document.addEventListener('gesturestart', (e) => { if (inGame) e.preventDefault(); }, { passive: false });
+document.addEventListener('dblclick', (e) => { if (inGame) e.preventDefault(); }, { passive: false });
 
 // Shared by the keyboard E key and the on-screen mobile E button.
 function triggerInteract() {
@@ -3676,7 +3751,7 @@ function toggleVault() {
   if (vaultOpen) { closeAllModals(); return; }
   if (!nearMyVault()) { toast('FIND YOUR VAULT', 'Walk onto your glowing pad, then press E.', null, '#4fd1ff'); return; }
   $('bazaarModal').classList.add('hidden');
-  $('vaultModal').classList.remove('hidden');
+  $('vaultModal').classList.remove('hidden'); syncMobileControls();
   vaultOpen = true;
   sfxDoor();
   renderVault();
@@ -4179,7 +4254,7 @@ $('bazaarBtn').addEventListener('click', () => { ac(); openBazaar(); });
 function openBazaar() {
   if (!inGame) return;
   closeAllModals();
-  $('bazaarModal').classList.remove('hidden');
+  $('bazaarModal').classList.remove('hidden'); syncMobileControls();
   bazaarOpened = true;
   renderSellList();
   loadBazaar();
@@ -4195,6 +4270,7 @@ function openMarket() {
   closeAllModals();
   $('mMoney').textContent = '$' + fmt(state.money);
   $('marketModal').classList.remove('hidden');
+  syncMobileControls();
   marketData = null;
   renderMarket();
   renderInvestments();
@@ -4367,7 +4443,7 @@ function openLeaders() {
   const inp = $('leaderSearch');
   if (inp) inp.value = '';
   $('leaderCount').textContent = '';
-  $('leaderModal').classList.remove('hidden');
+  $('leaderModal').classList.remove('hidden'); syncMobileControls();
   loadLeaders();
 }
 async function loadLeaders() {
@@ -4542,7 +4618,7 @@ let tradeDraftDirty = false;
 function openTrade() {
   if (!inGame) return;
   closeAllModals();
-  $('tradeModal').classList.remove('hidden');
+  $('tradeModal').classList.remove('hidden'); syncMobileControls();
   $('tMoney').textContent = '$' + fmt(state.money);
   if (activeTrade) {
     $('tradeStart').classList.add('hidden');
@@ -4826,7 +4902,7 @@ function wzFmtWager(w) {
 function openWarzone() {
   if (!inGame || inArena) return;
   closeAllModals();
-  $('warzoneModal').classList.remove('hidden');
+  $('warzoneModal').classList.remove('hidden'); syncMobileControls();
   wzRenderMenu();
   wzRenderOnline();
   wzRenderHistory();
@@ -5016,6 +5092,7 @@ function wzExitArena() {
   inArena = false;
   arena = null;
   document.body.classList.remove('wz-arena');
+  if (typeof syncMobileControls==='function') syncMobileControls();
   $('warzoneArena').classList.add('hidden');
   $('mobileEBtn').textContent = 'E';
   for (const k in keys) keys[k] = false;
@@ -5618,7 +5695,7 @@ async function openBossModal() {
     '</div>' +
     '<div id="bossPanel-live" class="panel active"><div class="empty-note">Loading boss information...</div></div>' +
     '<div id="bossPanel-history" class="panel"><div class="empty-note">Loading boss history...</div></div>';
-  $('bossModal').classList.remove('hidden');
+  $('bossModal').classList.remove('hidden'); syncMobileControls();
   bindBossTabs();
   await Promise.all([loadBossLive(), loadBossHistory()]);
 }
