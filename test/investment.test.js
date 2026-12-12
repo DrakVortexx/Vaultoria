@@ -1,6 +1,8 @@
 ﻿'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
 const inv = require('../investment');
 
 test('investment quote is deterministic and within bounds', () => {
@@ -34,4 +36,14 @@ test('investment offers are stable within the same hour', () => {
   const b = inv.buildOffers(R, items, base, t + 10 * 60 * 1000);
   assert.deepStrictEqual(a, b);
   assert.strictEqual(a.length, 3);
+});
+
+test('client investment UI only uses client-side vault helpers', () => {
+  // vaultUsed/vaultCap only exist in server.js. Calling them from index.html
+  // throws a ReferenceError and blanks the Invest tab, so the client must use
+  // its own helper (or state.used) instead.
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(html, /function invVaultUsed\(/);
+  assert.doesNotMatch(html, /\bvaultUsed\s*\(/);
+  assert.doesNotMatch(html, /\bvaultCap\s*\(/);
 });

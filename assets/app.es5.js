@@ -495,6 +495,11 @@ function invQuotePrice(buyPrice, rarityIndex, itemName, now) {
 function invSpendLimit(money) {
   return Math.max(INVEST_SPEND_MIN, Math.floor(Math.max(0, Number(money) || 0) * INVEST_SPEND_PCT));
 }
+function invVaultUsed(counts) {
+  var n = 0;
+  for (var k in counts || {}) n += Number(counts[k]) || 0;
+  return n;
+}
 function itemValueKey(key) {
   if (key.startsWith('SPEC|')) {
     var parts = key.split('|');
@@ -4647,7 +4652,7 @@ function _renderInvestments() {
                   limit = invSpendLimit(state.money);
                   tooMuch = ofr.buyPrice > limit;
                   noMoney = state.money < ofr.buyPrice;
-                  full = vaultUsed(state.counts) >= (state.capacity || 0);
+                  full = invVaultUsed(state.counts) >= (state.capacity || 0);
                   li = document.createElement('li');
                   li.className = 'ach';
                   li.innerHTML = '<span class="item-left"><span class="item-name" style="color:' + esc(ofr.rarityColor || '#fff') + '">' + esc(ofr.name) + '</span>' + '<span class="rarity" style="color:' + esc(ofr.rarityColor || '#9aa0b4') + ';background:' + esc(ofr.rarityColor || '#9aa0b4') + '1f;border:1px solid ' + esc(ofr.rarityColor || '#9aa0b4') + '59">' + esc(ofr.rarity || '') + '</span>' + '<div class="ach-reward">Value now $' + fmt(quote) + ' <span style="color:' + color + '">(' + sign + pct.toFixed(1) + '%)</span></div></span>' + '<span class="item-right"><button class="mini-btn" data-invest="' + esc(ofr.id) + '">BUY $' + fmt(ofr.buyPrice) + '</button></span>';

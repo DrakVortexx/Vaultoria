@@ -1739,6 +1739,11 @@ function invQuotePrice(buyPrice, rarityIndex, itemName, now) {
   return Math.max(1, Math.floor(base * mult));
 }
 function invSpendLimit(money) { return Math.max(INVEST_SPEND_MIN, Math.floor(Math.max(0, Number(money) || 0) * INVEST_SPEND_PCT)); }
+function invVaultUsed(counts) {
+  let n = 0;
+  for (const k in (counts || {})) n += Number(counts[k]) || 0;
+  return n;
+}
 
 function itemValueKey(key) {
   // Legacy/speculative investment items: deterministic hourly quote.
@@ -4294,7 +4299,7 @@ async function renderInvestments() {
     const limit = invSpendLimit(state.money);
     const tooMuch = ofr.buyPrice > limit;
     const noMoney = state.money < ofr.buyPrice;
-    const full = vaultUsed(state.counts) >= (state.capacity || 0);
+    const full = invVaultUsed(state.counts) >= (state.capacity || 0);
     const li = document.createElement('li');
     li.className = 'ach';
     li.innerHTML =
