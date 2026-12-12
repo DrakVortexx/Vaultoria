@@ -80,6 +80,10 @@
   .pill { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 12px; }
   .pill.on { color: #7bdc78; background: rgba(123,220,120,0.14); border: 1px solid rgba(123,220,120,0.4); }
   .pill.off { color: #8b93bd; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); }
+  .tag { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 1px; padding: 3px 9px;
+    border-radius: 10px; text-transform: uppercase; margin-left: 8px; vertical-align: middle; }
+  .tag.admin { color: #ff6b8a; background: rgba(255,107,138,0.14); border: 1px solid rgba(255,107,138,0.45); }
+  .tag.donor { color: #ffd93b; background: rgba(255,217,59,0.14); border: 1px solid rgba(255,217,59,0.45); }
   .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
   .status-dot.on { background: #7bdc78; box-shadow: 0 0 8px #7bdc78; }
   .status-dot.off { background: #5a6188; }
@@ -205,55 +209,152 @@ function pageServers() {
   });
 }
 
-/* ---------------- FRIENDS ---------------- */
-function pageFriends() {
-  wrap.innerHTML = head('FRIENDS', 'Add keepers and see who is online') + '<div class="card"><div class="spinner">Loading friends...</div></div>';
-  function load() {
-    api('/friends').then(function (data) {
-      var html = '<div class="inline-form"><input id="friendName" maxlength="20" placeholder="Add by username"><button class="btn" id="addFriendBtn" type="button">Send Request</button></div>';
-      if (data.incoming && data.incoming.length) {
-        html += '<div class="sect" style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#9aa2cc;font-weight:700;margin:16px 0 4px">Requests to you</div>';
-        for (var i = 0; i < data.incoming.length; i++) {
-          var f = data.incoming[i];
-          html += '<div class="row"><div><div class="name">' + esc(f.username) + '</div><div class="meta">wants to be friends</div></div>' +
-            '<span><button class="btn green small" data-accept="' + f.id + '" type="button">Accept</button> <button class="btn ghost small" data-remove="' + f.id + '" type="button">Decline</button></span></div>';
-        }
+/* ---------------- PROFILES ---------------- */
+function statRow(label, value) {
+  return '<div class="row"><div class="meta">' + label + '</div><div class="name" style="font-size:14px">' + value + '</div></div>';
+}
+function gotoProfile(username) {
+  window.location.href = '/profiles?u=' + encodeURIComponent(username);
+}
+function pageProfiles() {
+  var u = new URLSearchParams(window.location.search).get('u');
+  if (u) return pageOneProfile(u);
+  wrap.innerHTML = head('PROFILES', 'Look up keepers and manage friends') +
+    '<div class="card"><h3>Find Keepers</h3>' +
+      '<div class="inline-form"><input id="profileSearch" maxlength="20" placeholder="Search by username"><button class="btn" id="profileSearchBtn" type="button">Search</button></div>' +
+      '<div id="searchResults"><div class="empty-note">Type a name to search for keepers.</div></div></div>' +
+    '<div class="card" id="friendsCard"><div class="spinner">Loading friends...</div></div>';
+  var input = wrap.querySelector('#profileSearch');
+  function doSearch() {
+    var q = (input.value || '').trim();
+    var box = wrap.querySelector('#searchResults');
+    if (!q) { box.innerHTML = '<div class="empty-note">Type a name to search for keepers.</div>'; return; }
+    box.innerHTML = '<div class="spinner">Searching...</div>';
+    api('/profiles/search?q=' + encodeURIComponent(q)).then(function (r) {
+      var ps = (r && r.players) || [];
+      if (!ps.length) { box.innerHTML = '<div class="empty-note">No keepers found matching "' + esc(q) + '".</div>'; return; }
+      var html = '';
+      for (var i = 0; i < ps.length; i++) {
+        var p = ps[i];
+        html += '<div class="row"><div><div class="name"><span class="status-dot ' + (p.online ? 'on' : 'off') + '"></span>' + esc(p.username) + '</div>' +
+          '<div class="meta">' + (p.online ? 'Online now' : 'Offline') + '</div></div>' +
+          '<button class="btn ghost small" data-view="' + esc(p.username) + '" type="button">View Profile</button></div>';
       }
-      if (data.outgoing && data.outgoing.length) {
-        html += '<div class="sect" style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#9aa2cc;font-weight:700;margin:16px 0 4px">Sent</div>';
-        for (var j = 0; j < data.outgoing.length; j++) {
-          html += '<div class="row"><div class="name">' + esc(data.outgoing[j].username) + '</div><span class="pill off">pending</span></div>';
-        }
-      }
-      html += '<div class="sect" style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#9aa2cc;font-weight:700;margin:16px 0 4px">Your Friends</div>';
-      if (!data.friends || !data.friends.length) html += '<div class="empty-note">No friends yet. Add someone above.</div>';
-      for (var k = 0; k < (data.friends || []).length; k++) {
-        var fr = data.friends[k];
-        html += '<div class="row"><div><div class="name">' + esc(fr.username) + '</div>' +
-          '<div class="meta"><span class="status-dot ' + (fr.online ? 'on' : 'off') + '"></span>' + (fr.online ? 'Online now' : 'Offline') + '</div></div>' +
-          '<span><span class="pill on">friend</span> <button class="btn ghost small" data-remove="' + fr.id + '" type="button">Remove</button></span></div>';
-      }
-      wrap.querySelector('.card').innerHTML = html;
-      wrap.querySelector('#addFriendBtn').addEventListener('click', function () {
-        var username = (wrap.querySelector('#friendName').value || '').trim();
-        api('/friends/request', { method: 'POST', body: JSON.stringify({ username: username }) })
-          .then(function () { toast('REQUEST SENT'); load(); }).catch(function (e) { toast(e.message); });
+      box.innerHTML = html;
+      box.querySelectorAll('[data-view]').forEach(function (b) {
+        b.addEventListener('click', function () { gotoProfile(b.getAttribute('data-view')); });
       });
-      wrap.querySelectorAll('[data-accept]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          api('/friends/' + b.getAttribute('data-accept') + '/accept', { method: 'POST' }).then(load).catch(function (e) { toast(e.message); });
-        });
-      });
-      wrap.querySelectorAll('[data-remove]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          api('/friends/' + b.getAttribute('data-remove'), { method: 'DELETE' }).then(load).catch(function (e) { toast(e.message); });
-        });
-      });
-    }).catch(function (e) {
-      wrap.querySelector('.card').innerHTML = '<div class="empty-note">' + esc(e.message) + '</div>';
-    });
+    }).catch(function (e) { box.innerHTML = '<div class="empty-note">' + esc(e.message) + '</div>'; });
   }
-  load();
+  wrap.querySelector('#profileSearchBtn').addEventListener('click', doSearch);
+  input.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') doSearch(); });
+  loadFriendsCard();
+}
+function loadFriendsCard() {
+  var card = wrap.querySelector('#friendsCard');
+  if (!card) return;
+  api('/friends').then(function (data) {
+    var html = '';
+    if (data.incoming && data.incoming.length) {
+      html += '<h3>Friend Requests</h3>';
+      for (var i = 0; i < data.incoming.length; i++) {
+        var f = data.incoming[i];
+        html += '<div class="row"><div><div class="name">' + esc(f.username) + '</div><div class="meta">wants to be friends</div></div>' +
+          '<span><button class="btn green small" data-accept="' + f.id + '" type="button">Accept</button> <button class="btn ghost small" data-remove="' + f.id + '" type="button">Decline</button></span></div>';
+      }
+    }
+    if (data.outgoing && data.outgoing.length) {
+      html += '<h3 class="sect">Sent Requests</h3>';
+      for (var j = 0; j < data.outgoing.length; j++) {
+        html += '<div class="row"><div class="name">' + esc(data.outgoing[j].username) + '</div><span class="pill off">pending</span></div>';
+      }
+    }
+    html += '<h3 class="sect">Your Friends</h3>';
+    if (!data.friends || !data.friends.length) html += '<div class="empty-note">No friends yet. Search for a keeper above and open their profile to add them.</div>';
+    for (var k = 0; k < (data.friends || []).length; k++) {
+      var fr = data.friends[k];
+      var frTags = (fr.isAdmin ? '<span class="tag admin">Admin</span>' : '') + (fr.donor ? '<span class="tag donor">Donor</span>' : '');
+      html += '<div class="row"><div><div class="name"><span class="status-dot ' + (fr.online ? 'on' : 'off') + '"></span>' + esc(fr.username) + frTags + '</div>' +
+        '<div class="meta">' + (fr.online ? 'Online now' : 'Offline') + '</div></div>' +
+        '<span><button class="btn ghost small" data-profile="' + esc(fr.username) + '" type="button">Profile</button> <button class="btn ghost small" data-remove="' + fr.id + '" type="button">Remove</button></span></div>';
+    }
+    card.innerHTML = html;
+    card.querySelectorAll('[data-accept]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        api('/friends/' + b.getAttribute('data-accept') + '/accept', { method: 'POST' }).then(loadFriendsCard).catch(function (e) { toast(e.message); });
+      });
+    });
+    card.querySelectorAll('[data-remove]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        api('/friends/' + b.getAttribute('data-remove'), { method: 'DELETE' }).then(loadFriendsCard).catch(function (e) { toast(e.message); });
+      });
+    });
+    card.querySelectorAll('[data-profile]').forEach(function (b) {
+      b.addEventListener('click', function () { gotoProfile(b.getAttribute('data-profile')); });
+    });
+  }).catch(function (e) {
+    card.innerHTML = '<div class="empty-note">' + esc(e.message) + '</div>';
+  });
+}
+function pageOneProfile(username) {
+  wrap.innerHTML = head('PROFILE', 'Public keeper profile') + '<div class="card"><div class="spinner">Loading profile...</div></div>';
+  api('/profiles/' + encodeURIComponent(username)).then(function (data) {
+    var p = data.profile || {};
+    var rel = data.relationship || { status: 'none', id: null };
+    var tags = (p.isAdmin ? '<span class="tag admin">Admin</span>' : '') +
+      (p.donor ? '<span class="tag donor">Donor</span>' : '');
+    var html = '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">' +
+      '<div style="font-size:40px">&#128100;</div>' +
+      '<div><div class="name" style="font-size:22px"><span class="status-dot ' + (p.online ? 'on' : 'off') + '"></span>' + esc(p.username) + tags + '</div>' +
+      '<div class="meta">' + (p.online ? 'Online now' : 'Offline') + (p.self ? ' &middot; This is you' : '') + '</div></div>' +
+      '<div style="margin-left:auto" id="profileAction"></div></div>';
+    html += '<h3 class="sect">Stats</h3>';
+    html += statRow('Money', '$' + fmt(p.money));
+    html += statRow('Level', 'Lv ' + p.level);
+    html += statRow('Rebirths', p.rebirths);
+    html += statRow('Items held', fmt(p.itemTotal) + ' (' + p.itemKinds + ' kinds)');
+    html += statRow('Items generated', fmt(p.generated));
+    html += statRow('Achievements', p.achievements);
+    html += statRow('Trades', p.trades);
+    html += statRow('Breaches', p.breaches);
+    html += statRow('Warzone record', p.wzWins + 'W / ' + p.wzLosses + 'L');
+    html += statRow('First joined', p.joined ? new Date(p.joined).toLocaleDateString() : 'Unknown');
+    html += '<div class="sect"><a class="btn ghost small" href="/profiles">&larr; Back to Profiles</a></div>';
+    wrap.querySelector('.card').innerHTML = html;
+
+    var action = wrap.querySelector('#profileAction');
+    if (p.self) {
+      action.innerHTML = '<span class="pill off">This is you</span>';
+    } else if (rel.status === 'friends') {
+      var rb = document.createElement('button');
+      rb.className = 'btn ghost small'; rb.type = 'button'; rb.textContent = 'Remove Friend';
+      rb.addEventListener('click', function () {
+        api('/friends/' + rel.id, { method: 'DELETE' }).then(function () { toast('FRIEND REMOVED'); pageOneProfile(username); }).catch(function (e) { toast(e.message); });
+      });
+      action.appendChild(rb);
+    } else if (rel.status === 'outgoing') {
+      action.innerHTML = '<span class="pill off">Request pending</span>';
+    } else if (rel.status === 'incoming') {
+      var ab = document.createElement('button');
+      ab.className = 'btn green small'; ab.type = 'button'; ab.textContent = 'Accept Request';
+      ab.addEventListener('click', function () {
+        api('/friends/' + rel.id + '/accept', { method: 'POST' }).then(function () { toast('FRIEND ADDED'); pageOneProfile(username); }).catch(function (e) { toast(e.message); });
+      });
+      action.appendChild(ab);
+    } else {
+      var add = document.createElement('button');
+      add.className = 'btn small'; add.type = 'button'; add.textContent = 'Add Friend';
+      add.addEventListener('click', function () {
+        add.disabled = true;
+        api('/friends/request', { method: 'POST', body: JSON.stringify({ username: username }) })
+          .then(function () { toast('REQUEST SENT'); pageOneProfile(username); })
+          .catch(function (e) { toast(e.message); add.disabled = false; });
+      });
+      action.appendChild(add);
+    }
+  }).catch(function (e) {
+    wrap.querySelector('.card').innerHTML = '<div class="empty-note">' + esc(e.message) + '</div><div class="sect"><a class="btn ghost small" href="/profiles">&larr; Back to Profiles</a></div>';
+  });
 }
 
 /* ---------------- SETTINGS ---------------- */
@@ -618,7 +719,7 @@ function pageEvent() {
 var path = window.location.pathname.replace(/\/+$/, '') || '/';
 if (!token) { needLogin(); }
 else if (path === '/servers') pageServers();
-else if (path === '/friends') pageFriends();
+else if (path === '/profiles') pageProfiles();
 else if (path === '/settings') pageSettings();
 else if (path === '/customize') pageCustomize();
 else if (path === '/event') pageEvent();

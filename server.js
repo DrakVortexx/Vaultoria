@@ -29,6 +29,7 @@ const genTime = require('./genTime');
 const warzone = require('./warzone');
 const battlepass = require('./battlepass');
 const moveGuard = require('./move-guard');
+const investment = require('./investment');
 
 const PORT = process.env.PORT || 3000;
 // Never fall back to a hard-coded secret: a predictable key lets anyone forge
@@ -994,8 +995,9 @@ app.post('/api/sell', dbReady, auth, rateLimit('sell', 30, 60000), async (req, r
           const parts = key.split('|');
           const purchasePrice = Number(parts[1]);
           const rarityIndex = Number(parts[2]);
+          const itemName = parts.slice(3).join('|');
           const c = Number(counts[key] || 0);
-          const sellPrice = getCurrentSellPrice(purchasePrice, 0, rarityIndex);
+          const sellPrice = getCurrentSellPrice(purchasePrice, 0, rarityIndex, itemName);
           gain += sellPrice * c;
           sold += c;
           delete counts[key];
@@ -1017,12 +1019,13 @@ app.post('/api/sell', dbReady, auth, rateLimit('sell', 30, 60000), async (req, r
         const parts = key.split('|');
         const purchasePrice = Number(parts[1]);
         const rarityIndex = Number(parts[2]);
+        const itemName = parts.slice(3).join('|');
         const c = Number(counts[key] || 0);
         if (c <= 0) {
           await client.query('ROLLBACK');
           return res.status(400).json({ error: 'You do not have that item' });
         }
-        const sellPrice = getCurrentSellPrice(purchasePrice, 0, rarityIndex);
+        const sellPrice = getCurrentSellPrice(purchasePrice, 0, rarityIndex, itemName);
         gain += sellPrice * c;
         sold += c;
         delete counts[key];
@@ -1280,12 +1283,12 @@ function fmtNumber(n) {
   return n.toString();
 }
 
-// Deterministic sell price for legacy speculative items (no RNG / no crash).
-function getCurrentSellPrice(purchasePrice, _ageMs, rarityIndex) {
+// Deterministic investment quote (no RNG / no refresh exploit). Used for SPEC| items.
+function getCurrentSellPrice(purchasePrice, _ageMs, rarityIndex, itemName) {
   const base = Math.max(0, Math.floor(Number(purchasePrice) || 0));
   const ri = Math.max(0, Math.min(RARITIES.length - 1, Math.floor(Number(rarityIndex) || 0)));
-  const rarityBonus = 1 + (ri * 0.1);
-  return Math.max(0, Math.floor(base * rarityBonus));
+  const name = String(itemName || '');
+  return investment.quotePrice(base, ri, name, Date.now());
 }
 
 app.post('/api/shield', dbReady, auth, async (req, res) => {
@@ -1316,12 +1319,17 @@ app.post('/api/shield', dbReady, auth, async (req, res) => {
   }
 });
 
+function currentInvestOffers(now) {
+  return investment.buildOffers(RARITIES, ITEMS_BY_RARITY, ITEM_BASE, now || Date.now());
+}
+
 app.get('/api/market', dbReady, auth, async (req, res) => {
   try {
     const st = await stateFor(pool, req.user.id);
     const now = Date.now();
     const nextOk = (lastBreach.get(req.user.id) || 0) + BREACH_COOLDOWN_MS;
     const cooldown = nextOk > now ? nextOk - now : 0;
+    const offers = currentInvestOffers(now);
 
     res.json({
       items: [{
@@ -1331,7 +1339,16 @@ app.get('/api/market', dbReady, auth, async (req, res) => {
         price: breachPrice(st.level),
         owned: Number(st.breaches || 0),
         cooldown
-      }]
+      }],
+      investments: {
+        offers: offers,
+        nextReset: investment.nextInvestReset(now),
+        floor: investment.INVEST_FLOOR,
+        cap: investment.INVEST_CAP,
+        ev: investment.INVEST_EV,
+        spendPct: investment.INVEST_SPEND_PCT,
+        spendMin: investment.INVEST_SPEND_MIN
+      }
     });
   } catch (e) {
     console.error('[market]', e.message);
@@ -1360,6 +1377,47 @@ app.post('/api/market/buy', dbReady, auth, rateLimit('market_buy', 10, 60000), a
     await client.query('ROLLBACK').catch(() => {});
     console.error('[market-buy]', e.message);
     res.status(500).json({ error: 'Could not complete purchase' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/market/invest/buy', dbReady, auth, rateLimit('market_invest', 20, 60000), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const offerId = String((req.body || {}).offerId || '');
+    const offers = currentInvestOffers(Date.now());
+    const offer = offers.find(o => o.id === offerId);
+    if (!offer) return res.status(400).json({ error: 'That investment is no longer available (market refreshed)' });
+
+    await client.query('BEGIN');
+    const st = await stateForUpdate(client, req.user.id);
+    const money = Number(st.money || 0);
+    const price = Math.max(1, Math.floor(Number(offer.buyPrice) || 0));
+    const limit = investment.spendLimit(money);
+    if (price > limit) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Spend limit for this deal is $' + fmtNumber(limit) + ' (protects your balance). Try a smaller deal or earn more.' });
+    }
+    if (money < price) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Not enough money' });
+    }
+    const counts = Object.assign({}, st.counts || {});
+    if (vaultUsed(counts) + 1 > vaultCap(st.rebirths)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Vault full \u2014 sell items to make room' });
+    }
+    const key = 'SPEC|' + price + '|' + offer.rarityIndex + '|' + offer.name;
+    counts[key] = Number(counts[key] || 0) + 1;
+    await client.query('UPDATE player_state SET money = money - $2, counts = $3, updated_at = NOW() WHERE user_id = $1', [req.user.id, price, JSON.stringify(counts)]);
+    await client.query('COMMIT');
+    const fresh = await stateFor(pool, req.user.id);
+    res.json({ ok: true, offerId: offer.id, price: price, state: publicState(fresh) });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('[market-invest-buy]', e.message);
+    res.status(500).json({ error: 'Could not buy investment' });
   } finally {
     client.release();
   }
@@ -3026,7 +3084,9 @@ app.get('/api/friends', dbReady, auth, async (req, res) => {
     const { rows } = await pool.query(
       `SELECT f.id, f.status, f.user_id, f.friend_id,
               CASE WHEN f.user_id = $1 THEN f.friend_id ELSE f.user_id END AS other_id,
-              u.username AS other_username
+              u.username AS other_username,
+              u.is_admin AS other_is_admin,
+              EXISTS (SELECT 1 FROM store_purchases sp WHERE sp.user_id = u.id) AS other_donor
          FROM friendships f
          JOIN users u ON u.id = CASE WHEN f.user_id = $1 THEN f.friend_id ELSE f.user_id END
         WHERE f.user_id = $1 OR f.friend_id = $1
@@ -3039,7 +3099,7 @@ app.get('/api/friends', dbReady, auth, async (req, res) => {
     const incoming = [];
     const outgoing = [];
     for (const r of rows) {
-      const item = { id: r.id, userId: r.other_id, username: r.other_username, online: online.has(r.other_id) };
+      const item = { id: r.id, userId: r.other_id, username: r.other_username, online: online.has(r.other_id), isAdmin: !!r.other_is_admin, donor: !!r.other_donor };
       if (r.status === 'accepted') friends.push(item);
       else if (r.friend_id === req.user.id) incoming.push(item);
       else outgoing.push(item);
@@ -3101,6 +3161,93 @@ app.delete('/api/friends/:id', dbReady, auth, async (req, res) => {
   } catch (e) {
     console.error('[friend delete]', e.message);
     res.status(500).json({ error: 'Could not remove friend' });
+  }
+});
+
+/* ---------------------------------------------------------------
+ * Profiles (public player pages)
+ * ------------------------------------------------------------- */
+// Search players by username. Returns a small public summary only.
+app.get('/api/profiles/search', dbReady, auth, async (req, res) => {
+  try {
+    const q = String((req.query && req.query.q) || '').trim();
+    if (!q) return res.json({ players: [] });
+    const like = '%' + q.replace(/[\\%_]/g, m => '\\' + m) + '%';
+    const { rows } = await pool.query(
+      'SELECT id, username FROM users WHERE username ILIKE $1 AND id <> $2 ORDER BY username ASC LIMIT 20',
+      [like, req.user.id]
+    );
+    const online = new Set();
+    wss.clients.forEach(c => { if (c.userId && c.readyState === 1) online.add(c.userId); });
+    res.json({ players: rows.map(r => ({ id: r.id, username: r.username, online: online.has(r.id) })) });
+  } catch (e) {
+    console.error('[profile search]', e.message);
+    res.status(500).json({ error: 'Could not search players' });
+  }
+});
+
+// Public profile for a single player, plus this viewer's friendship status.
+app.get('/api/profiles/:username', dbReady, auth, async (req, res) => {
+  try {
+    const username = String(req.params.username || '').trim();
+    if (!username) return res.status(400).json({ error: 'Username required' });
+    const { rows } = await pool.query(
+      `SELECT u.id, u.username, u.created_at, u.is_admin,
+              p.level, p.rebirths, p.money, p.counts, p.stats, p.achievements,
+              p.breaches, p.wz_wins, p.wz_losses
+         FROM users u LEFT JOIN player_state p ON p.user_id = u.id
+        WHERE lower(u.username) = lower($1)`,
+      [username]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'No player with that username' });
+    const r = rows[0];
+    const counts = r.counts && typeof r.counts === 'object' ? r.counts : {};
+    const stats = r.stats && typeof r.stats === 'object' ? r.stats : {};
+    const achievements = Array.isArray(r.achievements) ? r.achievements : [];
+    const donor = await pool.query('SELECT 1 FROM store_purchases WHERE user_id = $1 LIMIT 1', [r.id]);
+
+    let status = 'none';
+    let friendshipId = null;
+    if (r.id !== req.user.id) {
+      const f = await pool.query(
+        'SELECT id, status, friend_id FROM friendships WHERE (user_id = $1 AND friend_id = $2) OR (user_id = $2 AND friend_id = $1) LIMIT 1',
+        [req.user.id, r.id]
+      );
+      if (f.rowCount) {
+        const row = f.rows[0];
+        friendshipId = row.id;
+        if (row.status === 'accepted') status = 'friends';
+        else status = row.friend_id === req.user.id ? 'incoming' : 'outgoing';
+      }
+    }
+
+    const online = new Set();
+    wss.clients.forEach(c => { if (c.userId && c.readyState === 1) online.add(c.userId); });
+    res.json({
+      profile: {
+        username: r.username,
+        self: r.id === req.user.id,
+        online: online.has(r.id),
+        isAdmin: !!r.is_admin,
+        donor: donor.rowCount > 0,
+        money: Number(r.money || 0),
+        level: Number(r.level || 1),
+        rebirths: Number(r.rebirths || 0),
+        itemKinds: Object.keys(counts).length,
+        itemTotal: Object.keys(counts).reduce((s, k) => s + Number(counts[k] || 0), 0),
+        generated: Number(stats.ig || 0),
+        trades: Number(stats.trades || 0),
+        achievements: achievements.length,
+        breaches: Number(r.breaches || 0),
+        wzWins: Number(r.wz_wins || 0),
+        wzLosses: Number(r.wz_losses || 0),
+        joined: r.created_at ? new Date(r.created_at).getTime() : 0
+      },
+      relationship: { status, id: friendshipId }
+    });
+  } catch (e) {
+    console.error('[profile]', e.message);
+    res.status(500).json({ error: 'Could not load profile' });
   }
 });
 
@@ -3702,7 +3849,7 @@ app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use(express.static(path.join(__dirname, 'assets')));
 app.get('/healthz', (req, res) => res.json({ ok: true, db: !!DATABASE_URL }));
 app.get('/store', (req, res) => res.sendFile(path.join(__dirname, 'store.html')));
-app.get(['/servers', '/friends', '/settings', '/customize', '/event', '/admin'], (req, res) =>
+app.get(['/servers', '/profiles', '/settings', '/customize', '/event', '/admin'], (req, res) =>
   res.sendFile(path.join(__dirname, 'panel.html')));
 const INDEX_HTML = path.join(__dirname, 'index.html');
 const LEGACY_INDEX_HTML = path.join(__dirname, 'index.legacy.html');

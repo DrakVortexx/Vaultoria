@@ -11,7 +11,7 @@ A multiplayer item-hoarding game with vaults, bazaar, and friends. Collect items
 - **Vault System**: Protect your items in your personal vault
 - **Trading**: Trade items and money with other players
 - **Bazaar**: Buy and sell items in the global marketplace
-- **Social**: Add friends and see who's online
+- **Social**: Look up keepers on public profiles and add friends from there
 - **Boss Battles**: Fight world bosses together and earn rewards based on your contribution
 - **Warzone**: 1v1 arena duels with agreed money or item wagers; winner takes both bets
 - **Upgrades**: Upgrade your generator level for better luck and item generation
