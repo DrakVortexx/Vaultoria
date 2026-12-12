@@ -875,21 +875,14 @@ function _api() {
   }));
   return _api.apply(this, arguments);
 }
-function syncMobileControls() {
-  var mc = $('mobileControls');
-  var show = !!(isMobile && inGame && !document.body.classList.contains('wz-arena') && !anyModalOpen());
-  if (mc) mc.classList.toggle('hidden', !show);
-  document.body.classList.toggle('touch-mode', !!isMobile);
-  document.body.classList.toggle('game-active', !!inGame);
-}
 function showScreen(name) {
   $('authScreen').classList.toggle('hidden', name !== 'auth');
   $('dashScreen').classList.toggle('hidden', name !== 'dash');
   $('gameHud').classList.toggle('hidden', name !== 'game');
+  var mc = $('mobileControls');
+  if (mc) mc.classList.toggle('hidden', !(name === 'game' && isMobile));
   inGame = name === 'game';
   if (name !== 'game') closeAllModals();
-  syncMobileControls();
-  if (name === 'dash') window.scrollTo(0, 0);
 }
 var authMode = 'login';
 $('tabLogin').addEventListener('click', function () {
@@ -1834,7 +1827,6 @@ function _openWheel() {
         case 1:
           closeAllModals();
           $('wheelModal').classList.remove('hidden');
-          syncMobileControls();
           $('wheelResult').innerHTML = '';
           renderWheelModal();
           _context33.n = 2;
@@ -2415,23 +2407,6 @@ window.addEventListener('keyup', function (e) {
 });
 window.addEventListener('blur', function () {
   for (var k in keys) keys[k] = false;
-});
-document.addEventListener('touchmove', function (e) {
-  if (!inGame) return;
-  if (e.target && e.target.closest && e.target.closest('input, textarea, select, .modal-card, #chatLog')) return;
-  e.preventDefault();
-}, {
-  passive: false
-});
-document.addEventListener('gesturestart', function (e) {
-  if (inGame) e.preventDefault();
-}, {
-  passive: false
-});
-document.addEventListener('dblclick', function (e) {
-  if (inGame) e.preventDefault();
-}, {
-  passive: false
 });
 function triggerInteract() {
   if (inArena) return;
@@ -3484,7 +3459,6 @@ function toggleVault() {
   }
   $('bazaarModal').classList.add('hidden');
   $('vaultModal').classList.remove('hidden');
-  syncMobileControls();
   vaultOpen = true;
   sfxDoor();
   renderVault();
@@ -4416,7 +4390,6 @@ function openBazaar() {
   if (!inGame) return;
   closeAllModals();
   $('bazaarModal').classList.remove('hidden');
-  syncMobileControls();
   bazaarOpened = true;
   renderSellList();
   loadBazaar();
@@ -4451,7 +4424,6 @@ function openMarket() {
   closeAllModals();
   $('mMoney').textContent = '$' + fmt(state.money);
   $('marketModal').classList.remove('hidden');
-  syncMobileControls();
   marketData = null;
   renderMarket();
   renderInvestments();
@@ -4856,7 +4828,6 @@ function openLeaders() {
   if (inp) inp.value = '';
   $('leaderCount').textContent = '';
   $('leaderModal').classList.remove('hidden');
-  syncMobileControls();
   loadLeaders();
 }
 function loadLeaders() {
@@ -5223,7 +5194,6 @@ function openTrade() {
   if (!inGame) return;
   closeAllModals();
   $('tradeModal').classList.remove('hidden');
-  syncMobileControls();
   $('tMoney').textContent = '$' + fmt(state.money);
   if (activeTrade) {
     $('tradeStart').classList.add('hidden');
@@ -5743,7 +5713,6 @@ function openWarzone() {
   if (!inGame || inArena) return;
   closeAllModals();
   $('warzoneModal').classList.remove('hidden');
-  syncMobileControls();
   wzRenderMenu();
   wzRenderOnline();
   wzRenderHistory();
@@ -6212,7 +6181,6 @@ function wzExitArena() {
   inArena = false;
   arena = null;
   document.body.classList.remove('wz-arena');
-  if (typeof syncMobileControls === 'function') syncMobileControls();
   $('warzoneArena').classList.add('hidden');
   $('mobileEBtn').textContent = 'E';
   for (var k in keys) keys[k] = false;
@@ -7306,7 +7274,6 @@ function _openBossModal() {
         case 1:
           content.innerHTML = '<div class="tabs">' + '<button class="tab active" data-boss-tab="live" type="button">Live</button>' + '<button class="tab" data-boss-tab="history" type="button">History</button>' + '</div>' + '<div id="bossPanel-live" class="panel active"><div class="empty-note">Loading boss information...</div></div>' + '<div id="bossPanel-history" class="panel"><div class="empty-note">Loading boss history...</div></div>';
           $('bossModal').classList.remove('hidden');
-          syncMobileControls();
           bindBossTabs();
           _context75.n = 2;
           return Promise.all([loadBossLive(), loadBossHistory()]);
