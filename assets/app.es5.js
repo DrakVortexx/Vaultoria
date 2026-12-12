@@ -4424,7 +4424,9 @@ function openMarket() {
   closeAllModals();
   $('mMoney').textContent = '$' + fmt(state.money);
   $('marketModal').classList.remove('hidden');
+  marketData = null;
   renderMarket();
+  renderInvestments();
   renderBreachTargets();
 }
 document.querySelectorAll('.tab[data-mtab]').forEach(function (tab) {
@@ -4575,7 +4577,7 @@ function renderInvestments() {
 }
 function _renderInvestments() {
   _renderInvestments = _asyncToGenerator(_regenerator().m(function _callee46() {
-    var list, inv, offers, tick, _iterator14, _step14, _loop1, _t45, _t46;
+    var list, data, inv, offers, tick, _iterator14, _step14, _loop1, _t45, _t46;
     return _regenerator().w(function (_context48) {
       while (1) switch (_context48.p = _context48.n) {
         case 0:
@@ -4586,16 +4588,13 @@ function _renderInvestments() {
           }
           return _context48.a(2);
         case 1:
-          if (!(!marketData || !marketData.investments)) {
-            _context48.n = 5;
-            break;
-          }
-          list.innerHTML = '<li class="empty">Loading investments...</li>';
+          list.innerHTML = '<li class="empty">Loading...</li>';
           _context48.p = 2;
           _context48.n = 3;
           return api('/market');
         case 3:
-          marketData = _context48.v;
+          data = _context48.v;
+          marketData = data;
           _context48.n = 5;
           break;
         case 4:
@@ -4604,18 +4603,18 @@ function _renderInvestments() {
           list.innerHTML = '<li class="empty">' + esc(_t45.message) + '</li>';
           return _context48.a(2);
         case 5:
-          inv = marketData.investments || {
+          inv = marketData && marketData.investments ? marketData.investments : {
             offers: [],
             nextReset: Date.now() + 3600000
           };
           offers = inv.offers || [];
-          $('investInfo').innerHTML = 'Buy investments that fluctuate. Can lose value (floor 25% of buy), capped at 160%. Expected value is slightly negative (house edge) — no economy inflation. Per-buy limit: $' + fmt(invSpendLimit(state.money)) + '. <span id="investTimer" style="color:#ffb648"></span>';
+          $('investInfo').innerHTML = 'Rotating deals. Max buy $' + fmt(invSpendLimit(state.money)) + '. <span id="investTimer" style="color:#ffb648"></span>';
           clearInterval(investTimer);
           tick = function tick() {
             var t = $('investTimer');
             if (!t) return;
             var remain = (inv.nextReset || 0) - Date.now();
-            t.textContent = remain > 0 ? 'Resets in ' + fmtCountdown(remain) : 'Refreshing...';
+            t.textContent = remain > 0 ? 'New deals in ' + fmtCountdown(remain) : 'Refreshing...';
             if (remain <= 0) {
               clearInterval(investTimer);
               marketData = null;
@@ -4629,7 +4628,7 @@ function _renderInvestments() {
             _context48.n = 6;
             break;
           }
-          list.innerHTML = '<li class="empty">No investments available.</li>';
+          list.innerHTML = '<li class="empty">No deals right now. Reopen Market to refresh.</li>';
           return _context48.a(2);
         case 6:
           _iterator14 = _createForOfIteratorHelper(offers);
@@ -4651,11 +4650,11 @@ function _renderInvestments() {
                   full = vaultUsed(state.counts) >= (state.capacity || 0);
                   li = document.createElement('li');
                   li.className = 'ach';
-                  li.innerHTML = '<span class="item-left"><span class="item-name" style="color:' + esc(ofr.rarityColor || '#fff') + '">' + esc(ofr.name) + '</span>' + '<span style="display:inline-block;padding:2px 6px;border-radius:3px;font-size:9px;font-weight:800;background:#ffb64820;color:#ffb648;border:1px solid #ffb64859;margin-left:6px;vertical-align:middle">INVEST</span>' + '<span style="font-size:12px;color:#8b93bd">Buy $' + fmt(ofr.buyPrice) + ' · Now $' + fmt(quote) + ' <span style="color:' + color + '">(' + sign + pct.toFixed(1) + '%)</span></span>' + '<div class="ach-reward">Range 25%-160% · floor kept · can lose</div></span>' + '<span class="item-right"><button class="mini-btn" data-invest="' + esc(ofr.id) + '">BUY $' + fmt(ofr.buyPrice) + '</button></span>';
+                  li.innerHTML = '<span class="item-left"><span class="item-name" style="color:' + esc(ofr.rarityColor || '#fff') + '">' + esc(ofr.name) + '</span>' + '<span class="rarity" style="color:' + esc(ofr.rarityColor || '#9aa0b4') + ';background:' + esc(ofr.rarityColor || '#9aa0b4') + '1f;border:1px solid ' + esc(ofr.rarityColor || '#9aa0b4') + '59">' + esc(ofr.rarity || '') + '</span>' + '<div class="ach-reward">Value now $' + fmt(quote) + ' <span style="color:' + color + '">(' + sign + pct.toFixed(1) + '%)</span></div></span>' + '<span class="item-right"><button class="mini-btn" data-invest="' + esc(ofr.id) + '">BUY $' + fmt(ofr.buyPrice) + '</button></span>';
                   btn = li.querySelector('[data-invest]');
                   if (tooMuch || noMoney || full) {
                     btn.disabled = true;
-                    btn.title = full ? 'Vault full' : noMoney ? 'Not enough money' : 'Over per-buy limit ($' + fmt(limit) + ')';
+                    btn.title = full ? 'Vault full' : noMoney ? 'Not enough money' : 'Max $' + fmt(limit) + ' per buy';
                   }
                   btn.addEventListener('click', function () {
                     return buyInvestment(ofr.id);

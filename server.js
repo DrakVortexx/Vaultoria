@@ -1727,25 +1727,6 @@ const STORE_PRODUCTS = {
     priceCents: 499
   }
 };
-const PROMO_CODE = 'FRIENDSAREW';
-const promoCache = { couponId: null };
-
-async function ensurePromoCoupon() {
-  if (promoCache.couponId) return promoCache.couponId;
-  try {
-    await stripe.coupons.retrieve(PROMO_CODE);
-    promoCache.couponId = PROMO_CODE;
-    return promoCache.couponId;
-  } catch (e) {
-    await stripe.coupons.create({ id: PROMO_CODE, percent_off: 100, duration: 'once', name: 'Friends promo' });
-  }
-  // Promotion code lets the code be typed into Stripe Checkout itself.
-  try {
-    await stripe.promotionCodes.create({ promotion: { type: 'coupon', coupon: PROMO_CODE }, code: PROMO_CODE });
-  } catch (e) {}
-  promoCache.couponId = PROMO_CODE;
-  return promoCache.couponId;
-}
 
 async function ownedProducts(userId) {
   try {
@@ -1800,8 +1781,7 @@ app.post('/api/store/checkout', dbReady, auth, rateLimit('store_checkout', 10, 6
       }],
       metadata: { userId: String(req.user.id), productId: product.id },
       payment_intent_data: { metadata: { userId: String(req.user.id), productId: product.id } },
-      // Promo codes (e.g. FRIENDSAREW) are entered inside Stripe Checkout only.
-      allow_promotion_codes: true,
+      allow_promotion_codes: false,
       success_url: base + '/store?purchase=success&session_id={CHECKOUT_SESSION_ID}' + (product.category === 'battlepass' ? '&tab=pass' : ''),
       cancel_url: base + '/store' + (product.category === 'battlepass' ? '?tab=pass' : '')
     };
@@ -4331,7 +4311,6 @@ setInterval(() => {
  * ------------------------------------------------------------- */
 initDb()
   .then(() => {
-    if (stripe) ensurePromoCoupon().catch(e => console.error('[store] promo setup:', e.message));
     server.listen(PORT, () => console.log('[vaultoria] listening on port ' + PORT));
   })
   .catch(err => {

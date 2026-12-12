@@ -1423,7 +1423,7 @@
          <ul class="list" id="marketList"><li class="empty">Loading Market...</li></ul>
        </div>
        <div id="mpanel-invest" class="panel">
-         <div class="empty-note" style="padding:8px 4px 14px" id="investInfo">Buy investment items whose value fluctuates. You can lose money, but each item keeps a floor (never $0). Resets hourly. <span id="investTimer" style="color:#ffb648"></span></div>
+         <div class="empty-note" style="padding:8px 4px 10px" id="investInfo">Buy, hold, sell. Rotates hourly. <span id="investTimer" style="color:#ffb648"></span></div>
          <ul class="list" id="investList"><li class="empty">Loading investments...</li></ul>
        </div>
        <div id="mpanel-breach" class="panel">
@@ -4195,7 +4195,9 @@ function openMarket() {
   closeAllModals();
   $('mMoney').textContent = '$' + fmt(state.money);
   $('marketModal').classList.remove('hidden');
+  marketData = null;
   renderMarket();
+  renderInvestments();
   renderBreachTargets();
 }
 document.querySelectorAll('.tab[data-mtab]').forEach(tab => tab.addEventListener('click', () => {
@@ -4256,26 +4258,33 @@ function fmtCountdown(ms) {
 async function renderInvestments() {
   const list = $('investList');
   if (!state) return;
-  if (!marketData || !marketData.investments) {
-    list.innerHTML = '<li class="empty">Loading investments...</li>';
-    try { marketData = await api('/market'); } catch (err) { list.innerHTML = '<li class="empty">' + esc(err.message) + '</li>'; return; }
+  list.innerHTML = '<li class="empty">Loading...</li>';
+  try {
+    const data = await api('/market');
+    marketData = data;
+  } catch (err) {
+    list.innerHTML = '<li class="empty">' + esc(err.message) + '</li>';
+    return;
   }
-  const inv = marketData.investments || { offers: [], nextReset: Date.now() + 3600000 };
+  const inv = (marketData && marketData.investments) ? marketData.investments : { offers: [], nextReset: Date.now() + 3600000 };
   const offers = inv.offers || [];
-  $('investInfo').innerHTML = 'Buy investments that fluctuate. Can lose value (floor 25% of buy), capped at 160%. Expected value is slightly negative (house edge) — no economy inflation. Per-buy limit: $' + fmt(invSpendLimit(state.money)) + '. <span id="investTimer" style="color:#ffb648"></span>';
+  $('investInfo').innerHTML = 'Rotating deals. Max buy $' + fmt(invSpendLimit(state.money)) + '. <span id="investTimer" style="color:#ffb648"></span>';
   clearInterval(investTimer);
   const tick = () => {
     const t = $('investTimer');
     if (!t) return;
     const remain = (inv.nextReset || 0) - Date.now();
-    t.textContent = remain > 0 ? ('Resets in ' + fmtCountdown(remain)) : 'Refreshing...';
+    t.textContent = remain > 0 ? ('New deals in ' + fmtCountdown(remain)) : 'Refreshing...';
     if (remain <= 0) { clearInterval(investTimer); marketData = null; renderInvestments().catch(() => {}); }
   };
   tick();
   investTimer = setInterval(tick, 1000);
 
   list.innerHTML = '';
-  if (!offers.length) { list.innerHTML = '<li class="empty">No investments available.</li>'; return; }
+  if (!offers.length) {
+    list.innerHTML = '<li class="empty">No deals right now. Reopen Market to refresh.</li>';
+    return;
+  }
   for (const ofr of offers) {
     const now = Date.now();
     const quote = invQuotePrice(ofr.buyPrice, ofr.rarityIndex, ofr.name, now);
@@ -4290,14 +4299,13 @@ async function renderInvestments() {
     li.className = 'ach';
     li.innerHTML =
       '<span class="item-left"><span class="item-name" style="color:' + esc(ofr.rarityColor || '#fff') + '">' + esc(ofr.name) + '</span>' +
-      '<span style="display:inline-block;padding:2px 6px;border-radius:3px;font-size:9px;font-weight:800;background:#ffb64820;color:#ffb648;border:1px solid #ffb64859;margin-left:6px;vertical-align:middle">INVEST</span>' +
-      '<span style="font-size:12px;color:#8b93bd">Buy $' + fmt(ofr.buyPrice) + ' · Now $' + fmt(quote) + ' <span style="color:' + color + '">(' + sign + pct.toFixed(1) + '%)</span></span>' +
-      '<div class="ach-reward">Range 25%-160% · floor kept · can lose</div></span>' +
+      '<span class="rarity" style="color:' + esc(ofr.rarityColor || '#9aa0b4') + ';background:' + esc(ofr.rarityColor || '#9aa0b4') + '1f;border:1px solid ' + esc(ofr.rarityColor || '#9aa0b4') + '59">' + esc(ofr.rarity || '') + '</span>' +
+      '<div class="ach-reward">Value now $' + fmt(quote) + ' <span style="color:' + color + '">(' + sign + pct.toFixed(1) + '%)</span></div></span>' +
       '<span class="item-right"><button class="mini-btn" data-invest="' + esc(ofr.id) + '">BUY $' + fmt(ofr.buyPrice) + '</button></span>';
     const btn = li.querySelector('[data-invest]');
     if (tooMuch || noMoney || full) {
       btn.disabled = true;
-      btn.title = full ? 'Vault full' : (noMoney ? 'Not enough money' : 'Over per-buy limit ($' + fmt(limit) + ')');
+      btn.title = full ? 'Vault full' : (noMoney ? 'Not enough money' : 'Max $' + fmt(limit) + ' per buy');
     }
     btn.addEventListener('click', () => buyInvestment(ofr.id));
     list.appendChild(li);
