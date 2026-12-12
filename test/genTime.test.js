@@ -6,12 +6,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const genTime = require('../genTime');
 
-test('rebirth schedule is 7s down to 2s, one second per rebirth', () => {
-  assert.strictEqual(genTime.genTimeMs(0), 7000);
-  assert.strictEqual(genTime.genTimeMs(1), 6000);
-  assert.strictEqual(genTime.genTimeMs(2), 5000);
-  assert.strictEqual(genTime.genTimeMs(3), 4000);
-  assert.strictEqual(genTime.genTimeMs(4), 3000);
+test('rebirth schedule is 12s down to 2s, two seconds per rebirth', () => {
+  assert.strictEqual(genTime.genTimeMs(0), 12000);
+  assert.strictEqual(genTime.genTimeMs(1), 10000);
+  assert.strictEqual(genTime.genTimeMs(2), 8000);
+  assert.strictEqual(genTime.genTimeMs(3), 6000);
+  assert.strictEqual(genTime.genTimeMs(4), 4000);
   assert.strictEqual(genTime.genTimeMs(5), 2000);
 });
 
@@ -21,11 +21,11 @@ test('cooldown floors at 2 seconds beyond the current max rebirth', () => {
 });
 
 test('invalid / negative rebirth counts behave like zero rebirths', () => {
-  assert.strictEqual(genTime.genTimeMs(-1), 7000);
-  assert.strictEqual(genTime.genTimeMs(NaN), 7000);
-  assert.strictEqual(genTime.genTimeMs(undefined), 7000);
-  assert.strictEqual(genTime.genTimeMs(null), 7000);
-  assert.strictEqual(genTime.genTimeMs('3'), 4000);
+  assert.strictEqual(genTime.genTimeMs(-1), 12000);
+  assert.strictEqual(genTime.genTimeMs(NaN), 12000);
+  assert.strictEqual(genTime.genTimeMs(undefined), 12000);
+  assert.strictEqual(genTime.genTimeMs(null), 12000);
+  assert.strictEqual(genTime.genTimeMs('3'), 6000);
 });
 
 test('cooldown is monotonic and never below the floor', () => {

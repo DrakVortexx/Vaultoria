@@ -1710,23 +1710,13 @@ function baseName(key) {
 function mutationOf(key) { return MUT_BY_ID[splitKey(key).mut] || null; }
 function makeKey(item, mut) { return mut ? (mut.id + MUT_SEP + item) : item; }
 function itemValueKey(key) {
-  // Handle speculative items
+  // Handle legacy speculative items deterministically (no random flicker).
   if (key.startsWith('SPEC|')) {
     const parts = key.split('|');
-    const purchasePrice = Number(parts[1]);
-    const rarityIndex = Number(parts[2]);
-    
-    // Calculate approximate current value (matches server logic)
-    let variance;
-    if (purchasePrice < 100) variance = 0.5 + Math.random() * 1.5;
-    else if (purchasePrice < 1000) variance = 0.3 + Math.random() * 2.7;
-    else if (purchasePrice < 10000) variance = 0.2 + Math.random() * 4.8;
-    else if (purchasePrice < 100000) variance = 0.1 + Math.random() * 7.9;
-    else if (purchasePrice < 1000000) variance = 0.05 + Math.random() * 12;
-    else if (purchasePrice < 10000000) variance = 0.01 + Math.random() * 20;
-    else variance = 0.005 + Math.random() * 50;
+    const purchasePrice = Number(parts[1]) || 0;
+    const rarityIndex = Math.max(0, Math.min(RARITIES.length - 1, Number(parts[2]) || 0));
     const rarityBonus = 1 + (rarityIndex * 0.1);
-    return Math.floor(purchasePrice * variance * rarityBonus);
+    return Math.max(0, Math.floor(purchasePrice * rarityBonus));
   }
   
   // Regular items
@@ -3726,24 +3716,14 @@ function renderVault() {
       // Check if it's a speculative item
       if (it.startsWith('SPEC|')) {
         const parts = it.split('|');
-        const purchasePrice = Number(parts[1]);
-        const rarityIndex = Number(parts[2]);
+        const purchasePrice = Number(parts[1]) || 0;
+        const rarityIndex = Math.max(0, Math.min(RARITIES.length - 1, Number(parts[2]) || 0));
         const itemName = parts.slice(3).join('|');
         const rar = RARITIES[rarityIndex] || RARITIES[0];
-        
-        // Calculate current sell price (this would ideally come from server but we approximate)
-        let variance;
-        if (purchasePrice < 100) variance = 0.5 + Math.random() * 1.5;
-        else if (purchasePrice < 1000) variance = 0.3 + Math.random() * 2.7;
-        else if (purchasePrice < 10000) variance = 0.2 + Math.random() * 4.8;
-        else if (purchasePrice < 100000) variance = 0.1 + Math.random() * 7.9;
-        else if (purchasePrice < 1000000) variance = 0.05 + Math.random() * 12;
-        else if (purchasePrice < 10000000) variance = 0.01 + Math.random() * 20;
-        else variance = 0.005 + Math.random() * 50;
         const rarityBonus = 1 + (rarityIndex * 0.1);
-        const currentValue = Math.floor(purchasePrice * variance * rarityBonus);
+        const currentValue = Math.max(0, Math.floor(purchasePrice * rarityBonus));
         const profit = currentValue - purchasePrice;
-        const profitPercent = ((currentValue / purchasePrice - 1) * 100).toFixed(1);
+        const profitPercent = purchasePrice > 0 ? ((currentValue / purchasePrice - 1) * 100).toFixed(1) : '0.0';
         const profitColor = profit >= 0 ? '#7bdcf0' : '#ff6b8a';
         
         const li = document.createElement('li');
@@ -3758,11 +3738,10 @@ function renderVault() {
         li.querySelector('.item-name').addEventListener('mouseenter', e => {
           showTooltip(e.target, 
             '<div style="padding:4px 0"><strong style="color:' + rar.color + '">' + esc(itemName) + '</strong></div>' +
-            '<div style="margin:4px 0;padding:4px 0;border-top:1px solid rgba(255,255,255,0.1)">Speculative Investment</div>' +
+            '<div style="margin:4px 0;padding:4px 0;border-top:1px solid rgba(255,255,255,0.1)">Legacy Spec Item</div>' +
             '<div style="font-size:11px;color:#8b93bd">Bought: $' + fmt(purchasePrice) + '</div>' +
             '<div style="font-size:11px;color:#8b93bd">Current: $' + fmt(currentValue) + '</div>' +
-            '<div style="font-size:11px;color:' + profitColor + '">Profit: $' + fmt(profit) + ' (' + (profit >= 0 ? '+' : '') + profitPercent + '%)</div>' +
-            '<div style="margin-top:6px;font-size:10px;color:#8b93bd;font-style:italic">Value fluctuates every hour</div>'
+            '<div style="font-size:11px;color:' + profitColor + '">Profit: $' + fmt(profit) + ' (' + (profit >= 0 ? '+' : '') + profitPercent + '%)</div>'
           );
         });
         li.querySelector('.item-name').addEventListener('mouseleave', hideTooltip);
@@ -3877,7 +3856,7 @@ $('gen').addEventListener('click', () => {
 });
 function beginGen() {
   if (generating || genBusy || !vaultOpen) return;
-  generating = true; genEnd = performance.now() + (state.genTime || 7000);
+  generating = true; genEnd = performance.now() + (state.genTime || 12000);
   $('gen').disabled = true; $('generator').classList.add('charging'); $('last').classList.remove('show');
 }
 async function finishGen() {

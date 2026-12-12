@@ -16,6 +16,7 @@ require('dotenv').config();
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const http = require('http');
 const express = require('express');
 const bcrypt = require('bcryptjs');
@@ -27,9 +28,17 @@ const luck = require('./luck');
 const genTime = require('./genTime');
 const warzone = require('./warzone');
 const battlepass = require('./battlepass');
+const moveGuard = require('./move-guard');
 
 const PORT = process.env.PORT || 3000;
-const JWT_SECRET = process.env.JWT_SECRET || 'vaultoria-dev-secret-change-me';
+// Never fall back to a hard-coded secret: a predictable key lets anyone forge
+// a token (including the admin one). If the env var is missing we mint a random
+// per-process secret instead, which only means sessions don't survive restarts.
+const JWT_SECRET = process.env.JWT_SECRET || (() => {
+  console.warn('[security] JWT_SECRET is not set — using a random secret for this run. ' +
+    'Sessions will be invalidated on restart; set JWT_SECRET in production.');
+  return crypto.randomBytes(48).toString('hex');
+})();
 const DATABASE_URL = process.env.DATABASE_URL || '';
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || '';
 const stripe = STRIPE_SECRET_KEY ? Stripe(STRIPE_SECRET_KEY) : null;
@@ -161,7 +170,7 @@ function rollMutation(allowRush) {
  * the shared pool. When it dies, the pool (x BOSS_BONUS) is split
  * among contributors in proportion to damage dealt.
  * ------------------------------------------------------------- */
-const BOSS_BONUS = 1.5;
+const BOSS_BONUS = 1.2;
 const BOSS_BASE_HP = 5000;
 const BOSS_HP_GROWTH = 1.6;
 const BOSS_NAMES = [
@@ -482,7 +491,6 @@ const pool = new Pool({
     ? { rejectUnauthorized: false }
     : false
 });
-pool.on('error', err => console.error('[vaultoria] idle pg error:', err.message));
 pool.on('error', err => console.error('[vaultoria] idle pg error:', err.message));
 
 // Never let a single failed request take the whole game offline. Without this
@@ -1272,24 +1280,39 @@ function fmtNumber(n) {
   return n.toString();
 }
 
+// Deterministic sell price for legacy speculative items (no RNG / no crash).
+function getCurrentSellPrice(purchasePrice, _ageMs, rarityIndex) {
+  const base = Math.max(0, Math.floor(Number(purchasePrice) || 0));
+  const ri = Math.max(0, Math.min(RARITIES.length - 1, Math.floor(Number(rarityIndex) || 0)));
+  const rarityBonus = 1 + (ri * 0.1);
+  return Math.max(0, Math.floor(base * rarityBonus));
+}
+
 app.post('/api/shield', dbReady, auth, async (req, res) => {
+  const client = await pool.connect();
   try {
-    const st = await stateFor(pool, req.user.id);
+    await client.query('BEGIN');
+    const st = await stateForUpdate(client, req.user.id);
     const now = Date.now();
     // Check if shield is already active
     if (st.shield_until && new Date(st.shield_until).getTime() > now) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Shield is already active' });
     }
     const secs = shieldDuration(st.rebirths);
     const until = new Date(now + secs * 1000);
-    await pool.query('UPDATE player_state SET shield_until = $2, updated_at = NOW() WHERE user_id = $1', [req.user.id, until]);
+    await client.query('UPDATE player_state SET shield_until = $2, updated_at = NOW() WHERE user_id = $1', [req.user.id, until]);
+    await client.query('COMMIT');
     const fresh = await stateFor(pool, req.user.id);
     const w = worldOfUser(req.user.id);
     if (w) broadcastMembers(w.id).catch(() => {});
     res.json({ ok: true, seconds: secs, state: publicState(fresh) });
   } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error('[shield]', e.message);
     res.status(500).json({ error: 'Could not activate shield' });
+  } finally {
+    client.release();
   }
 });
 
@@ -1317,19 +1340,28 @@ app.get('/api/market', dbReady, auth, async (req, res) => {
 });
 
 app.post('/api/market/buy', dbReady, auth, rateLimit('market_buy', 10, 60000), async (req, res) => {
+  const client = await pool.connect();
   try {
     const body = req.body || {};
     const item = String(body.item || '');
     if (item !== 'breach') return res.status(400).json({ error: 'Unknown shop item' });
-    const st = await stateForUpdate(pool, req.user.id);
+    await client.query('BEGIN');
+    const st = await stateForUpdate(client, req.user.id);
     const price = breachPrice(st.level);
-    if (Number(st.money || 0) < price) return res.status(400).json({ error: 'Not enough money' });
-    await pool.query('UPDATE player_state SET money = money - $2, breaches = breaches + 1, updated_at = NOW() WHERE user_id = $1', [req.user.id, price]);
+    if (Number(st.money || 0) < price) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Not enough money' });
+    }
+    await client.query('UPDATE player_state SET money = money - $2, breaches = breaches + 1, updated_at = NOW() WHERE user_id = $1', [req.user.id, price]);
+    await client.query('COMMIT');
     const fresh = await stateFor(pool, req.user.id);
     res.json({ ok: true, price, state: publicState(fresh) });
   } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error('[market-buy]', e.message);
     res.status(500).json({ error: 'Could not complete purchase' });
+  } finally {
+    client.release();
   }
 });
 
@@ -2038,7 +2070,7 @@ app.post('/api/trade/:id/offer', dbReady, auth, async (req, res) => {
         if (++added > TRADE_MAX_ITEMS) break;
       }
     }
-    const st = await stateForUpdate(pool, req.user.id);
+    const st = await stateFor(pool, req.user.id);
     const counts = st.counts || {};
     for (const k in items) {
       if (Number(counts[k] || 0) < items[k]) return res.status(400).json({ error: 'You do not have enough of one offered item' });
@@ -2188,6 +2220,9 @@ setInterval(() => {
       pushTo(s.b.userId, { type: 'tradeCancelled', reason: 'Trade timed out' });
     }
     if (s.state !== 'open') tradeSessions.delete(id);
+  }
+  for (const [k, v] of rateLimits) {
+    if (!v || now > v.resetAt + 60000) rateLimits.delete(k);
   }
 }, 15000);
 
@@ -3691,7 +3726,23 @@ app.get('*', (req, res) => {
  * ------------------------------------------------------------- */
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
-const presence = new Map(); // serverId -> Map<userId, {ws, x, y, zone}>
+const presence = new Map(); // serverId -> Map<userId, {ws, x, y, zone, moveBudget, lastMoveAt}>
+
+// Lightweight per-socket flood guard for inbound websocket messages. A normal
+// client sends a move/input roughly every 70ms (~14/s), so this only trips on
+// abuse (e.g. a scripted client spamming thousands of packets a second).
+const WS_MSG_PER_SEC = 80;
+const WS_MSG_BURST = 160;
+function allowWsMessage(ws) {
+  const now = Date.now();
+  if (ws.msgBudget == null) { ws.msgBudget = WS_MSG_BURST; ws.msgRefillAt = now; }
+  const elapsed = (now - ws.msgRefillAt) / 1000;
+  ws.msgRefillAt = now;
+  ws.msgBudget = Math.min(WS_MSG_BURST, ws.msgBudget + elapsed * WS_MSG_PER_SEC);
+  if (ws.msgBudget < 1) return false;
+  ws.msgBudget -= 1;
+  return true;
+}
 
 function roomOf(serverId) {
   if (!presence.has(serverId)) presence.set(serverId, new Map());
@@ -3899,6 +3950,7 @@ wss.on('connection', (ws, req) => {
     ws.on('pong', () => { ws.isAlive = true; });
 
     ws.on('message', async raw => {
+      if (!allowWsMessage(ws)) return;
       let msg;
       try { msg = JSON.parse(raw); } catch (e) { return; }
 
@@ -3917,7 +3969,11 @@ wss.on('connection', (ws, req) => {
         ws.serverId = sid;
         ws.slot = w.members.get(user.id);
         const room = roomOf(sid);
-        room.set(user.id, { ws, x: Number(msg.x) || 0, y: Number(msg.y) || 0, zone: 'world' });
+        const seed = moveGuard.clampToWorld(Number(msg.x), Number(msg.y));
+        room.set(user.id, {
+          ws, x: seed.x, y: seed.y, zone: 'world',
+          moveBudget: moveGuard.MAX_BURST, lastMoveAt: Date.now()
+        });
         await broadcastMembers(sid);
         return;
       }
@@ -3980,13 +4036,24 @@ wss.on('connection', (ws, req) => {
 
       if (msg.type === 'move') {
         const entry = presence.get(ws.serverId)?.get(user.id);
-        if (entry) {
-          entry.x = Number(msg.x) || 0;
-          entry.y = Number(msg.y) || 0;
-          entry.zone = typeof msg.zone === 'string' ? msg.zone.slice(0, 12) : 'world';
-        }
+        if (!entry) return;
+        const now = Date.now();
+        const dtSec = (now - (entry.lastMoveAt || now)) / 1000;
+        entry.lastMoveAt = now;
+        // Validate before storing AND before broadcasting, so a hacked client
+        // can't teleport or speed across every other player's screen either.
+        const r = moveGuard.step(
+          { x: entry.x, y: entry.y },
+          { x: msg.x, y: msg.y },
+          entry.moveBudget,
+          dtSec
+        );
+        entry.x = r.x;
+        entry.y = r.y;
+        entry.moveBudget = r.budget;
+        entry.zone = typeof msg.zone === 'string' ? msg.zone.slice(0, 12) : 'world';
         broadcast(ws.serverId, {
-          type: 'move', id: user.id, x: Number(msg.x) || 0, y: Number(msg.y) || 0,
+          type: 'move', id: user.id, x: r.x, y: r.y,
           zone: typeof msg.zone === 'string' ? msg.zone : 'world',
           moving: !!msg.moving,
           facing: msg.facing || { x: 1, y: 0 }
