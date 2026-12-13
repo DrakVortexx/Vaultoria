@@ -1428,16 +1428,11 @@
       </div>
       <div class="tabs">
                  <button class="tab active" data-mtab="shop" type="button">Shop</button>
-         <button class="tab" data-mtab="invest" type="button">Invest</button>
          <button class="tab" data-mtab="breach" type="button">Breach</button>
        </div>
        <div id="mpanel-shop" class="panel active">
          <div class="empty-note" style="padding:8px 4px 14px">One-time tools bought with cash. Prices scale with your level.</div>
          <ul class="list" id="marketList"><li class="empty">Loading Market...</li></ul>
-       </div>
-       <div id="mpanel-invest" class="panel">
-         <div class="empty-note" style="padding:8px 4px 10px" id="investInfo">Buy, hold, sell. Rotates hourly. <span id="investTimer" style="color:#ffb648"></span></div>
-         <ul class="list" id="investList"><li class="empty">Loading investments...</li></ul>
        </div>
        <div id="mpanel-breach" class="panel">
         <div class="empty-note" style="padding:8px 4px 14px" id="breachStats">Buy a Breach in the Shop, then pick an online member of your world to raid. Shielded players are immune (your Breach is not spent).</div>
@@ -1719,55 +1714,12 @@ function splitKey(key) {
   return { item: s.slice(i + 1), mut: s.slice(0, i) };
 }
 function baseName(key) { 
-  if (key.startsWith('SPEC|')) {
-    const parts = key.split('|');
-    return parts.slice(3).join('|');
-  }
   return splitKey(key).item; 
 }
 function mutationOf(key) { return MUT_BY_ID[splitKey(key).mut] || null; }
 function makeKey(item, mut) { return mut ? (mut.id + MUT_SEP + item) : item; }
-/* investments (deterministic, matches server/investment.js) */
-const INVEST_RESET_MS = 3600000;
-const INVEST_FLOOR = 0.25;
-const INVEST_CAP = 1.60;
-const INVEST_EV = 0.95;
-const INVEST_SPEND_MIN = 1000;
-const INVEST_SPEND_PCT = 0.35;
-function invHash32(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return h >>> 0;
-}
-function invRand01(seed) { return (invHash32(seed) % 1000000) / 1000000; }
-function invHour(now) { return Math.floor(Number(now || Date.now()) / INVEST_RESET_MS); }
-function invNextReset(now) { return (invHour(now) + 1) * INVEST_RESET_MS; }
-function invQuotePrice(buyPrice, rarityIndex, itemName, now) {
-  const base = Math.max(0, Math.floor(Number(buyPrice) || 0));
-  const ri = Math.max(0, Math.min(RARITIES.length - 1, Math.floor(Number(rarityIndex) || 0)));
-  const hour = invHour(now);
-  const wave = (invRand01('q|' + hour + '|' + ri + '|' + base + '|' + (itemName || '')) * 2) - 1;
-  const rarityVol = Math.min(0.55, 0.18 + ri * 0.035);
-  const mult = Math.max(INVEST_FLOOR, Math.min(INVEST_CAP, INVEST_EV + wave * rarityVol));
-  return Math.max(1, Math.floor(base * mult));
-}
-function invSpendLimit(money) { return Math.max(INVEST_SPEND_MIN, Math.floor(Math.max(0, Number(money) || 0) * INVEST_SPEND_PCT)); }
-function invVaultUsed(counts) {
-  let n = 0;
-  for (const k in (counts || {})) n += Number(counts[k]) || 0;
-  return n;
-}
 
 function itemValueKey(key) {
-  // Legacy/speculative investment items: deterministic hourly quote.
-  if (key.startsWith('SPEC|')) {
-    const parts = key.split('|');
-    const purchasePrice = Number(parts[1]) || 0;
-    const rarityIndex = Math.max(0, Math.min(RARITIES.length - 1, Number(parts[2]) || 0));
-    const itemName = parts.slice(3).join('|');
-    return invQuotePrice(purchasePrice, rarityIndex, itemName, Date.now());
-  }
-  
   // Regular items
   const { item, mut } = splitKey(key);
   const m = MUT_BY_ID[mut];
@@ -1808,20 +1760,6 @@ function showItemTooltip(e, itemKey, rar, mut, baseValue, mult) {
   tooltipEl.classList.add('visible');
 }
 function hideItemTooltip() {
-  tooltipEl.classList.remove('visible');
-}
-function showTooltip(anchorEl, html) {
-  const rect = anchorEl.getBoundingClientRect();
-  tooltipEl.innerHTML = html;
-  let x = rect.right + 12;
-  let y = rect.top;
-  if (x + 280 > window.innerWidth) x = rect.left - 292;
-  if (y + 150 > window.innerHeight) y = window.innerHeight - 150;
-  tooltipEl.style.left = x + 'px';
-  tooltipEl.style.top = y + 'px';
-  tooltipEl.classList.add('visible');
-}
-function hideTooltip() {
   tooltipEl.classList.remove('visible');
 }
 document.addEventListener('click', e => {
@@ -3926,57 +3864,21 @@ function renderVault() {
     list.innerHTML = '';
     const entries = Object.entries(state.counts).sort((a, b) => itemValueKey(b[0]) - itemValueKey(a[0]));
     for (const [it, count] of entries) {
-      // Investment item (fluctuating value, deterministic quote)
-      if (it.startsWith('SPEC|')) {
-        const parts = it.split('|');
-        const purchasePrice = Number(parts[1]) || 0;
-        const rarityIndex = Math.max(0, Math.min(RARITIES.length - 1, Number(parts[2]) || 0));
-        const itemName = parts.slice(3).join('|');
-        const rar = RARITIES[rarityIndex] || RARITIES[0];
-        const currentValue = invQuotePrice(purchasePrice, rarityIndex, itemName, Date.now());
-        const profit = currentValue - purchasePrice;
-        const profitPercent = purchasePrice > 0 ? ((currentValue / purchasePrice - 1) * 100).toFixed(1) : '0.0';
-        const profitColor = profit >= 0 ? '#7bdcf0' : '#ff6b8a';
-        
-        const li = document.createElement('li');
-        li.innerHTML =
-          '<span class="item-left"><span class="item-name" data-item="' + it + '">' + esc(itemName) + '</span>' +
-          '<span style="display:inline-block;padding:2px 6px;border-radius:3px;font-size:9px;font-weight:800;background:#ffb64820;color:#ffb648;border:1px solid #ffb64859;margin-left:6px;vertical-align:middle">INVEST</span>' +
-          '<span class="rarity" style="color:' + rar.color + ';background:' + rar.color + '1f;border:1px solid ' + rar.color + '59">' + rar.name + '</span></span>' +
-          '<span class="item-right"><span class="item-count">x' + count + '</span>' +
-          '<span class="item-value">$' + fmt(currentValue * count) + ' <span style="font-size:10px;color:' + profitColor + '">(' + (profit >= 0 ? '+' : '') + profitPercent + '%)</span></span>' +
-          '<button class="sell-btn">SELL</button></span>';
-        li.querySelector('.sell-btn').addEventListener('click', e => sellItem(it, e));
-        li.querySelector('.item-name').addEventListener('mouseenter', e => {
-          showTooltip(e.target, 
-            '<div style="padding:4px 0"><strong style="color:' + rar.color + '">' + esc(itemName) + '</strong></div>' +
-            '<div style="margin:4px 0;padding:4px 0;border-top:1px solid rgba(255,255,255,0.1)">Investment (fluctuates)</div>' +
-            '<div style="font-size:11px;color:#8b93bd">Bought: $' + fmt(purchasePrice) + '</div>' +
-            '<div style="font-size:11px;color:#8b93bd">Current: $' + fmt(currentValue) + '</div>' +
-            '<div style="font-size:11px;color:' + profitColor + '">P/L: $' + fmt(profit) + ' (' + (profit >= 0 ? '+' : '') + profitPercent + '%)</div>' +
-            '<div style="margin-top:6px;font-size:10px;color:#8b93bd">Range 25%-160% of buy. Can lose, never wipe to $0.</div>'
-          );
-        });
-        li.querySelector('.item-name').addEventListener('mouseleave', hideTooltip);
-        list.appendChild(li);
-      } else {
-        // Regular item
-        const rar = rarityFor(baseName(it));
-        const mut = mutationOf(it);
-        const baseValue = ITEM_BASE[baseName(it)] || 0;
-        const mult = mut ? mut.mult : 1;
-        const li = document.createElement('li');
-        li.innerHTML =
-          '<span class="item-left"><span class="item-name" data-item="' + it + '">' + itemDisplayName(it) + '</span>' + mutBadge(it) +
-          '<span class="rarity" style="color:' + rar.color + ';background:' + rar.color + '1f;border:1px solid ' + rar.color + '59">' + rar.name + '</span></span>' +
-          '<span class="item-right"><span class="item-count">x' + count + '</span>' +
-          '<span class="item-value">$' + fmt(itemValueKey(it) * count) + '</span>' +
-          '<button class="sell-btn">SELL</button></span>';
-        li.querySelector('.sell-btn').addEventListener('click', e => sellItem(it, e));
-        li.querySelector('.item-name').addEventListener('mouseenter', e => showItemTooltip(e, it, rar, mut, baseValue, mult));
-        li.querySelector('.item-name').addEventListener('mouseleave', hideItemTooltip);
-        list.appendChild(li);
-      }
+      const rar = rarityFor(baseName(it));
+      const mut = mutationOf(it);
+      const baseValue = ITEM_BASE[baseName(it)] || 0;
+      const mult = mut ? mut.mult : 1;
+      const li = document.createElement('li');
+      li.innerHTML =
+        '<span class="item-left"><span class="item-name" data-item="' + it + '">' + itemDisplayName(it) + '</span>' + mutBadge(it) +
+        '<span class="rarity" style="color:' + rar.color + ';background:' + rar.color + '1f;border:1px solid ' + rar.color + '59">' + rar.name + '</span></span>' +
+        '<span class="item-right"><span class="item-count">x' + count + '</span>' +
+        '<span class="item-value">$' + fmt(itemValueKey(it) * count) + '</span>' +
+        '<button class="sell-btn">SELL</button></span>';
+      li.querySelector('.sell-btn').addEventListener('click', e => sellItem(it, e));
+      li.querySelector('.item-name').addEventListener('mouseenter', e => showItemTooltip(e, it, rar, mut, baseValue, mult));
+      li.querySelector('.item-name').addEventListener('mouseleave', hideItemTooltip);
+      list.appendChild(li);
     }
   }
   renderAch();
@@ -4379,7 +4281,6 @@ function openMarket() {
   $('marketModal').classList.remove('hidden');
   marketData = null;
   renderMarket();
-  renderInvestments();
   renderBreachTargets();
 }
 document.querySelectorAll('.tab[data-mtab]').forEach(tab => tab.addEventListener('click', () => {
@@ -4389,12 +4290,10 @@ document.querySelectorAll('.tab[data-mtab]').forEach(tab => tab.addEventListener
   tab.classList.add('active');
   $('mpanel-' + tab.dataset.mtab).classList.add('active');
   if (tab.dataset.mtab === 'shop') renderMarket();
-  else if (tab.dataset.mtab === 'invest') renderInvestments();
   else renderBreachTargets();
 }));
 
 let marketData = null;
-let investTimer = null;
 
 async function renderMarket() {
   const list = $('marketList');
@@ -4427,79 +4326,6 @@ async function buyMarketItem(id) {
     state = r.state; sfxBuy();
     toast('PURCHASED', 'Breach added to your arsenal', '$' + fmt(r.price), '#ffb648');
     renderVault(); renderMarket(); renderBreachTargets();
-  } catch (err) { toast('OOPS', err.message, null, '#ff6b8a'); }
-}
-
-function fmtCountdown(ms) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return m + 'm ' + String(sec).padStart(2, '0') + 's';
-}
-
-async function renderInvestments() {
-  const list = $('investList');
-  if (!state) return;
-  list.innerHTML = '<li class="empty">Loading...</li>';
-  try {
-    const data = await api('/market');
-    marketData = data;
-  } catch (err) {
-    list.innerHTML = '<li class="empty">' + esc(err.message) + '</li>';
-    return;
-  }
-  const inv = (marketData && marketData.investments) ? marketData.investments : { offers: [], nextReset: Date.now() + 3600000 };
-  const offers = inv.offers || [];
-  $('investInfo').innerHTML = 'Rotating deals. Max buy $' + fmt(invSpendLimit(state.money)) + '. <span id="investTimer" style="color:#ffb648"></span>';
-  clearInterval(investTimer);
-  const tick = () => {
-    const t = $('investTimer');
-    if (!t) return;
-    const remain = (inv.nextReset || 0) - Date.now();
-    t.textContent = remain > 0 ? ('New deals in ' + fmtCountdown(remain)) : 'Refreshing...';
-    if (remain <= 0) { clearInterval(investTimer); marketData = null; renderInvestments().catch(() => {}); }
-  };
-  tick();
-  investTimer = setInterval(tick, 1000);
-
-  list.innerHTML = '';
-  if (!offers.length) {
-    list.innerHTML = '<li class="empty">No deals right now. Reopen Market to refresh.</li>';
-    return;
-  }
-  for (const ofr of offers) {
-    const now = Date.now();
-    const quote = invQuotePrice(ofr.buyPrice, ofr.rarityIndex, ofr.name, now);
-    const pct = ofr.buyPrice > 0 ? ((quote / ofr.buyPrice - 1) * 100) : 0;
-    const color = pct >= 0 ? '#7bdcf0' : '#ff6b8a';
-    const sign = pct >= 0 ? '+' : '';
-    const limit = invSpendLimit(state.money);
-    const tooMuch = ofr.buyPrice > limit;
-    const noMoney = state.money < ofr.buyPrice;
-    const full = invVaultUsed(state.counts) >= (state.capacity || 0);
-    const li = document.createElement('li');
-    li.className = 'ach';
-    li.innerHTML =
-      '<span class="item-left"><span class="item-name" style="color:' + esc(ofr.rarityColor || '#fff') + '">' + esc(ofr.name) + '</span>' +
-      '<span class="rarity" style="color:' + esc(ofr.rarityColor || '#9aa0b4') + ';background:' + esc(ofr.rarityColor || '#9aa0b4') + '1f;border:1px solid ' + esc(ofr.rarityColor || '#9aa0b4') + '59">' + esc(ofr.rarity || '') + '</span>' +
-      '<div class="ach-reward">Value now $' + fmt(quote) + ' <span style="color:' + color + '">(' + sign + pct.toFixed(1) + '%)</span></div></span>' +
-      '<span class="item-right"><button class="mini-btn" data-invest="' + esc(ofr.id) + '">BUY $' + fmt(ofr.buyPrice) + '</button></span>';
-    const btn = li.querySelector('[data-invest]');
-    if (tooMuch || noMoney || full) {
-      btn.disabled = true;
-      btn.title = full ? 'Vault full' : (noMoney ? 'Not enough money' : 'Max $' + fmt(limit) + ' per buy');
-    }
-    btn.addEventListener('click', () => buyInvestment(ofr.id));
-    list.appendChild(li);
-  }
-}
-
-async function buyInvestment(offerId) {
-  try {
-    const r = await api('/market/invest/buy', { method: 'POST', body: JSON.stringify({ offerId }) });
-    state = r.state; sfxBuy();
-    toast('INVESTED', 'Bought for $' + fmt(r.price) + '. Sell later — value fluctuates (can go down).', null, '#ffb648');
-    renderVault(); renderInvestments();
   } catch (err) { toast('OOPS', err.message, null, '#ff6b8a'); }
 }
 

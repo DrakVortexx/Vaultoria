@@ -29,7 +29,6 @@ const genTime = require('./genTime');
 const warzone = require('./warzone');
 const battlepass = require('./battlepass');
 const moveGuard = require('./move-guard');
-const investment = require('./investment');
 
 const PORT = process.env.PORT || 3000;
 // Never fall back to a hard-coded secret: a predictable key lets anyone forge
@@ -1079,61 +1078,28 @@ app.post('/api/sell', dbReady, auth, rateLimit('sell', 30, 60000), async (req, r
 
     if (body.all) {
       for (const key in counts) {
-        // Check if it's a speculative item
-        if (key.startsWith('SPEC|')) {
-          const parts = key.split('|');
-          const purchasePrice = Number(parts[1]);
-          const rarityIndex = Number(parts[2]);
-          const itemName = parts.slice(3).join('|');
-          const c = Number(counts[key] || 0);
-          const sellPrice = getCurrentSellPrice(purchasePrice, 0, rarityIndex, itemName);
-          gain += sellPrice * c;
-          sold += c;
-          delete counts[key];
-        } else {
-          // Regular item
-          const ri = ITEM_RARITY[baseName(key)];
-          if (ri == null) continue;
-          const c = Number(counts[key] || 0);
-          gain += itemValueFor(key) * c;
-          sold += c;
-          delete counts[key];
-        }
-      }
-    } else {
-      const key = String(body.item || '');
-      
-      // Check if it's a speculative item
-      if (key.startsWith('SPEC|')) {
-        const parts = key.split('|');
-        const purchasePrice = Number(parts[1]);
-        const rarityIndex = Number(parts[2]);
-        const itemName = parts.slice(3).join('|');
-        const c = Number(counts[key] || 0);
-        if (c <= 0) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({ error: 'You do not have that item' });
-        }
-        const sellPrice = getCurrentSellPrice(purchasePrice, 0, rarityIndex, itemName);
-        gain += sellPrice * c;
-        sold += c;
-        delete counts[key];
-      } else {
-        // Regular item
         const ri = ITEM_RARITY[baseName(key)];
-        if (ri == null) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({ error: 'Unknown item' });
-        }
+        if (ri == null) continue;
         const c = Number(counts[key] || 0);
-        if (c <= 0) {
-          await client.query('ROLLBACK');
-          return res.status(400).json({ error: 'You do not have that item' });
-        }
         gain += itemValueFor(key) * c;
         sold += c;
         delete counts[key];
       }
+    } else {
+      const key = String(body.item || '');
+      const ri = ITEM_RARITY[baseName(key)];
+      if (ri == null) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Unknown item' });
+      }
+      const c = Number(counts[key] || 0);
+      if (c <= 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'You do not have that item' });
+      }
+      gain += itemValueFor(key) * c;
+      sold += c;
+      delete counts[key];
     }
     
     if (gain <= 0) {
@@ -1372,14 +1338,6 @@ function fmtNumber(n) {
   return n.toString();
 }
 
-// Deterministic investment quote (no RNG / no refresh exploit). Used for SPEC| items.
-function getCurrentSellPrice(purchasePrice, _ageMs, rarityIndex, itemName) {
-  const base = Math.max(0, Math.floor(Number(purchasePrice) || 0));
-  const ri = Math.max(0, Math.min(RARITIES.length - 1, Math.floor(Number(rarityIndex) || 0)));
-  const name = String(itemName || '');
-  return investment.quotePrice(base, ri, name, Date.now());
-}
-
 app.post('/api/shield', dbReady, auth, async (req, res) => {
   const client = await pool.connect();
   try {
@@ -1408,17 +1366,12 @@ app.post('/api/shield', dbReady, auth, async (req, res) => {
   }
 });
 
-function currentInvestOffers(now) {
-  return investment.buildOffers(RARITIES, ITEMS_BY_RARITY, ITEM_BASE, now || Date.now());
-}
-
 app.get('/api/market', dbReady, auth, async (req, res) => {
   try {
     const st = await stateFor(pool, req.user.id);
     const now = Date.now();
     const nextOk = (lastBreach.get(req.user.id) || 0) + BREACH_COOLDOWN_MS;
     const cooldown = nextOk > now ? nextOk - now : 0;
-    const offers = currentInvestOffers(now);
 
     res.json({
       items: [{
@@ -1428,16 +1381,7 @@ app.get('/api/market', dbReady, auth, async (req, res) => {
         price: breachPrice(st.level),
         owned: Number(st.breaches || 0),
         cooldown
-      }],
-      investments: {
-        offers: offers,
-        nextReset: investment.nextInvestReset(now),
-        floor: investment.INVEST_FLOOR,
-        cap: investment.INVEST_CAP,
-        ev: investment.INVEST_EV,
-        spendPct: investment.INVEST_SPEND_PCT,
-        spendMin: investment.INVEST_SPEND_MIN
-      }
+      }]
     });
   } catch (e) {
     console.error('[market]', e.message);
@@ -1466,47 +1410,6 @@ app.post('/api/market/buy', dbReady, auth, rateLimit('market_buy', 10, 60000), a
     await client.query('ROLLBACK').catch(() => {});
     console.error('[market-buy]', e.message);
     res.status(500).json({ error: 'Could not complete purchase' });
-  } finally {
-    client.release();
-  }
-});
-
-app.post('/api/market/invest/buy', dbReady, auth, rateLimit('market_invest', 20, 60000), async (req, res) => {
-  const client = await pool.connect();
-  try {
-    const offerId = String((req.body || {}).offerId || '');
-    const offers = currentInvestOffers(Date.now());
-    const offer = offers.find(o => o.id === offerId);
-    if (!offer) return res.status(400).json({ error: 'That investment is no longer available (market refreshed)' });
-
-    await client.query('BEGIN');
-    const st = await stateForUpdate(client, req.user.id);
-    const money = Number(st.money || 0);
-    const price = Math.max(1, Math.floor(Number(offer.buyPrice) || 0));
-    const limit = investment.spendLimit(money);
-    if (price > limit) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Spend limit for this deal is $' + fmtNumber(limit) + ' (protects your balance). Try a smaller deal or earn more.' });
-    }
-    if (money < price) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Not enough money' });
-    }
-    const counts = Object.assign({}, st.counts || {});
-    if (vaultUsed(counts) + 1 > vaultCap(st.rebirths)) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ error: 'Vault full \u2014 sell items to make room' });
-    }
-    const key = 'SPEC|' + price + '|' + offer.rarityIndex + '|' + offer.name;
-    counts[key] = Number(counts[key] || 0) + 1;
-    await client.query('UPDATE player_state SET money = money - $2, counts = $3, updated_at = NOW() WHERE user_id = $1', [req.user.id, price, JSON.stringify(counts)]);
-    await client.query('COMMIT');
-    const fresh = await stateFor(pool, req.user.id);
-    res.json({ ok: true, offerId: offer.id, price: price, state: publicState(fresh) });
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
-    console.error('[market-invest-buy]', e.message);
-    res.status(500).json({ error: 'Could not buy investment' });
   } finally {
     client.release();
   }
