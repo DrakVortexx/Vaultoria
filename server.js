@@ -267,7 +267,11 @@ const WARZONE_RULES = {
   lobbyTimeoutMs: warzone.LOBBY_TIMEOUT_MS,
   minMoneyWager: warzone.MIN_MONEY_WAGER,
   maxMoneyWager: warzone.MAX_MONEY_WAGER,
-  maxItemQty: warzone.MAX_ITEM_QTY
+  maxItemQty: warzone.MAX_ITEM_QTY,
+  bowDamage: warzone.BOW_DAMAGE,
+  bowCooldownMs: warzone.BOW_COOLDOWN_MS,
+  projectileRadius: warzone.PROJECTILE_RADIUS,
+  weapons: { sword: warzone.WEAPONS.sword, bow: warzone.WEAPONS.bow }
 };
 
 /* ---------------------------------------------------------------
@@ -2287,13 +2291,15 @@ function wzFighterView(p) {
   return {
     id: p.userId, username: p.username, wager: p.wager, confirmed: p.confirmed,
     connected: !p.disconnectedAt, hp: p.hp, x: p.x, y: p.y,
-    facing: p.facing, moving: p.moving, attackAt: p.attackAt || 0
+    facing: p.facing, moving: p.moving, attackAt: p.attackAt || 0,
+    weapon: p.weapon || warzone.WEAPON_SWORD
   };
 }
 function wzFighterLive(p) {
   return {
     id: p.userId, hp: p.hp, x: p.x, y: p.y, facing: p.facing,
-    moving: p.moving, attackAt: p.attackAt || 0, connected: !p.disconnectedAt
+    moving: p.moving, attackAt: p.attackAt || 0, connected: !p.disconnectedAt,
+    weapon: p.weapon || warzone.WEAPON_SWORD
   };
 }
 function wzPublic(m, viewerId) {
@@ -2303,6 +2309,7 @@ function wzPublic(m, viewerId) {
     you: role ? wzFighterView(m[role]) : null,
     opponent: role ? wzFighterView(wzOther(m, m[role])) : null,
     a: wzFighterView(m.a), b: wzFighterView(m.b),
+    barriers: m.barriers || [],
     rules: WARZONE_RULES,
     deadline: m.state === 'lobby' ? m.createdAt + warzone.LOBBY_TIMEOUT_MS : null,
     startedAt: m.startedAt || null,
@@ -2320,12 +2327,15 @@ function wzMakeMatch(aId, bId, source) {
     confirmed: false, hp: warzone.MAX_HP,
     x, y: (warzone.ARENA_H - warzone.FIGHTER_H) / 2, facing,
     moving: false, ix: 0, iy: 0, attackQueued: false, attackAt: 0,
+    weapon: warzone.WEAPON_SWORD,
     lastAttackAt: 0, lastInputAt: 0, graceTimer: null, disconnectedAt: 0
   });
   const m = {
     id, dbId: null, state: 'lobby', source, createdAt: Date.now(), startedAt: 0, endedAt: 0,
     a: mk(aId, 120, { x: 1, y: 0 }),
     b: mk(bId, warzone.ARENA_W - 120 - warzone.FIGHTER_W, { x: -1, y: 0 }),
+    barriers: warzone.generateBarriers(warzone.BARRIER_COUNT, id * 2654435761),
+    projectiles: [],
     timer: null, tickCount: 0, winnerId: null, outcome: null, result: null
   };
   warzoneMatches.set(id, m);
@@ -2524,9 +2534,11 @@ async function wzStartFight(m) {
   m.state = 'fighting';
   m.startedAt = Date.now();
   m.tickCount = 0;
+  m.projectiles = [];
   for (const p of [m.a, m.b]) {
     p.hp = warzone.MAX_HP;
     p.ix = 0; p.iy = 0;
+    p.weapon = warzone.WEAPON_SWORD;
     p.attackQueued = false; p.attackAt = 0; p.lastAttackAt = 0;
   }
   for (const p of [m.a, m.b]) {
@@ -2536,33 +2548,69 @@ async function wzStartFight(m) {
   return true;
 }
 
+function wzStepProjectiles(m, now) {
+  const dt = warzone.TICK_MS / 1000;
+  const kept = [];
+  for (const pr of m.projectiles) {
+    const pos = warzone.stepProjectile(pr, dt);
+    pr.x = pos.x;
+    pr.y = pos.y;
+    if (warzone.projectileExpired(pr, now) || warzone.projectileOutOfArena(pr)) continue;
+    if (m.barriers.some(b => warzone.circleRectHit(pr.x, pr.y, pr.r, b.x, b.y, b.w, b.h))) continue;
+    const victim = pr.ownerId === m.a.userId ? m.b : m.a;
+    if (!victim.disconnectedAt &&
+        warzone.circleRectHit(pr.x, pr.y, pr.r, victim.x, victim.y, warzone.FIGHTER_W, warzone.FIGHTER_H)) {
+      victim.hp = Math.max(0, victim.hp - warzone.BOW_DAMAGE);
+      if (victim.hp <= 0) {
+        wzSettle(m, victim === m.a ? 'b' : 'a', 'ko', { hpA: m.a.hp, hpB: m.b.hp, durationMs: now - m.startedAt });
+        return true;
+      }
+      continue;
+    }
+    kept.push(pr);
+  }
+  m.projectiles = kept;
+  return false;
+}
+
 function wzTick(m) {
   if (m.state !== 'fighting') return;
   const now = Date.now();
   for (const p of [m.a, m.b]) {
     if (p.disconnectedAt) continue;
-    const pos = warzone.stepPosition(p, p.ix, p.iy, warzone.TICK_MS / 1000);
+    const pos = warzone.resolveMove(p, p.ix, p.iy, warzone.TICK_MS / 1000, m.barriers);
     p.x = pos.x;
     p.y = pos.y;
     p.moving = !!(p.ix || p.iy);
     if (p.attackQueued) {
       p.attackQueued = false;
-      if (warzone.canAttack(now, p.lastAttackAt)) {
+      const w = warzone.weaponDef(p.weapon);
+      if (warzone.canAttack(now, p.lastAttackAt, w.cooldownMs)) {
         p.lastAttackAt = now;
         p.attackAt = now;
-        const other = wzOther(m, p);
-        if (!other.disconnectedAt && warzone.inAttackRange(p, other)) {
-          other.hp = Math.max(0, other.hp - warzone.ATTACK_DAMAGE);
-          if (other.hp <= 0) {
-            wzSettle(m, p === m.a ? 'a' : 'b', 'ko', {
-              hpA: m.a.hp, hpB: m.b.hp, durationMs: now - m.startedAt
-            });
-            return;
+        if (w.melee) {
+          const other = wzOther(m, p);
+          if (!other.disconnectedAt && warzone.inAttackRange(p, other)) {
+            other.hp = Math.max(0, other.hp - w.damage);
+            if (other.hp <= 0) {
+              wzSettle(m, p === m.a ? 'a' : 'b', 'ko', {
+                hpA: m.a.hp, hpB: m.b.hp, durationMs: now - m.startedAt
+              });
+              return;
+            }
           }
+        } else {
+          const face = p.facing || { x: p === m.a ? 1 : -1, y: 0 };
+          m.projectiles.push(warzone.makeProjectile(
+            p.userId,
+            p.x + warzone.FIGHTER_W / 2, p.y + warzone.FIGHTER_H / 2,
+            face.x, face.y, now
+          ));
         }
       }
     }
   }
+  if (wzStepProjectiles(m, now)) return;
   if (now - m.startedAt >= warzone.FIGHT_TIMEOUT_MS) {
     const result = { hpA: m.a.hp, hpB: m.b.hp, durationMs: now - m.startedAt };
     const leader = warzone.decideTimeout(m.a.hp, m.b.hp);
@@ -2571,7 +2619,8 @@ function wzTick(m) {
   }
   const data = JSON.stringify({
     type: 'warzoneState', matchId: m.id, tick: ++m.tickCount, now,
-    players: [wzFighterLive(m.a), wzFighterLive(m.b)]
+    players: [wzFighterLive(m.a), wzFighterLive(m.b)],
+    projectiles: m.projectiles.map(pr => ({ x: Math.round(pr.x), y: Math.round(pr.y) }))
   });
   for (const p of [m.a, m.b]) {
     const c = socketOfUserGlobal(p.userId);
@@ -4127,12 +4176,22 @@ wss.on('connection', (ws, req) => {
         if (!m || m.state !== 'fighting' || !role || m[role].disconnectedAt) return;
         const p = m[role];
         if (msg.attack) p.attackQueued = true;
+        if (msg.swap === warzone.WEAPON_SWORD || msg.swap === warzone.WEAPON_BOW || msg.swap === 1 || msg.swap === 2) {
+          p.weapon = warzone.normalizeWeapon(msg.swap === 1 ? warzone.WEAPON_SWORD : msg.swap === 2 ? warzone.WEAPON_BOW : msg.swap);
+        }
         const now = Date.now();
         if (now - p.lastInputAt < warzone.INPUT_MIN_GAP_MS) return;
         p.lastInputAt = now;
         p.ix = clampNum(msg.ix, -1, 1, 0);
         p.iy = clampNum(msg.iy, -1, 1, 0);
-        p.facing = warzone.facingFromInput(p.ix, p.iy, p.facing);
+        // Desktop sends a mouse aim vector; mobile falls back to movement facing.
+        const ax = Number(msg.aimX), ay = Number(msg.aimY);
+        if (Number.isFinite(ax) && Number.isFinite(ay) && Math.hypot(ax, ay) > 0.01) {
+          const l = Math.hypot(ax, ay);
+          p.facing = { x: ax / l, y: ay / l };
+        } else {
+          p.facing = warzone.facingFromInput(p.ix, p.iy, p.facing);
+        }
         return;
       }
 

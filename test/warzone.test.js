@@ -83,6 +83,92 @@ test('attack cooldown and fight timeout decisions', () => {
   assert.strictEqual(w.decideTimeout(50, 50), 'draw');
 });
 
+test('weapon definitions and normalization', () => {
+  assert.strictEqual(w.WEAPON_SWORD, 'sword');
+  assert.strictEqual(w.WEAPON_BOW, 'bow');
+  assert.strictEqual(w.weaponDef('sword').melee, true);
+  assert.strictEqual(w.weaponDef('sword').damage, w.ATTACK_DAMAGE);
+  assert.strictEqual(w.weaponDef('bow').melee, false);
+  assert.strictEqual(w.weaponDef('bow').damage, w.BOW_DAMAGE);
+  assert.strictEqual(w.weaponDef('nonsense').id, w.WEAPON_SWORD);
+  assert.strictEqual(w.normalizeWeapon('bow'), 'bow');
+  assert.strictEqual(w.normalizeWeapon('nope'), 'sword');
+});
+
+test('attack cooldown gates melee and bow separately', () => {
+  assert.strictEqual(w.canAttack(600, 0, w.ATTACK_COOLDOWN_MS), true);
+  assert.strictEqual(w.canAttack(599, 0, w.ATTACK_COOLDOWN_MS), false);
+  // The bow fires slower than the sword.
+  assert.ok(w.BOW_COOLDOWN_MS > w.ATTACK_COOLDOWN_MS);
+  assert.strictEqual(w.canAttack(700, 0, w.BOW_COOLDOWN_MS), false);
+  assert.strictEqual(w.canAttack(w.BOW_COOLDOWN_MS, 0, w.BOW_COOLDOWN_MS), true);
+  // No cooldown supplied falls back to the melee value.
+  assert.strictEqual(w.canAttack(600, 0), true);
+});
+
+test('barrier layout is deterministic, in-bounds and clear of spawns', () => {
+  const a = w.generateBarriers(w.BARRIER_COUNT, 12345);
+  const b = w.generateBarriers(w.BARRIER_COUNT, 12345);
+  assert.deepStrictEqual(a, b);
+  assert.strictEqual(a.length, w.BARRIER_COUNT);
+  assert.notDeepStrictEqual(a, w.generateBarriers(w.BARRIER_COUNT, 54321));
+  const spawns = [
+    { x: 120 + w.FIGHTER_W / 2, y: (w.ARENA_H - w.FIGHTER_H) / 2 },
+    { x: w.ARENA_W - 120 - w.FIGHTER_W / 2, y: (w.ARENA_H - w.FIGHTER_H) / 2 }
+  ];
+  for (const r of a) {
+    assert.ok(r.w >= w.BARRIER_MIN_W - 1 && r.w <= w.BARRIER_MAX_W);
+    assert.ok(r.h >= w.BARRIER_MIN_H - 1 && r.h <= w.BARRIER_MAX_H);
+    assert.ok(r.x >= 0 && r.x + r.w <= w.ARENA_W);
+    assert.ok(r.y >= 0 && r.y + r.h <= w.ARENA_H);
+    for (const s of spawns) {
+      const cx = Math.max(r.x, Math.min(s.x, r.x + r.w));
+      const cy = Math.max(r.y, Math.min(s.y, r.y + r.h));
+      assert.ok(Math.hypot(cx - s.x, cy - s.y) >= w.SPAWN_CLEAR_RADIUS - 1e-9);
+    }
+  }
+  for (let i = 0; i < a.length; i++) {
+    for (let j = i + 1; j < a.length; j++) assert.strictEqual(w.rectsOverlap(a[i], a[j]), false);
+  }
+});
+
+test('barriers block movement but fighters slide along cover', () => {
+  const barriers = [{ x: 300, y: 100, w: 100, h: 100 }];
+  assert.strictEqual(w.hitsBarrier(w.fighterBody(300, 100), barriers), true);
+  assert.strictEqual(w.hitsBarrier(w.fighterBody(50, 50), barriers), false);
+  // Walking straight into the barrier is refused.
+  assert.strictEqual(w.resolveMove({ x: 280, y: 120 }, 1, 0, 0.2, barriers).x, 280);
+  // Diagonally into it, the blocked axis stays put while the other slides.
+  const slide = w.resolveMove({ x: 260, y: 150 }, 1, -1, 0.2, barriers);
+  assert.strictEqual(slide.x, 260);
+  assert.ok(slide.y < 150);
+});
+
+test('bow projectiles travel, collide and expire', () => {
+  const p = w.makeProjectile(7, 100, 100, 1, 0, 1000);
+  assert.strictEqual(p.ownerId, 7);
+  assert.ok(Math.abs(p.vx - w.PROJECTILE_SPEED) < 1e-9);
+  assert.ok(Math.abs(p.vy) < 1e-9);
+  assert.strictEqual(p.expiresAt, 1000 + w.BOW_LIFETIME_MS);
+  const s = w.stepProjectile(p, 0.5);
+  assert.ok(Math.abs(s.x - (100 + w.PROJECTILE_SPEED * 0.5)) < 1e-6);
+  assert.ok(Math.abs(s.y - 100) < 1e-6);
+  assert.strictEqual(w.projectileExpired(p, 999), false);
+  assert.strictEqual(w.projectileExpired(p, 1000 + w.BOW_LIFETIME_MS), true);
+  assert.strictEqual(w.projectileOutOfArena({ x: 10, y: 10 }), false);
+  assert.strictEqual(w.projectileOutOfArena({ x: w.ARENA_W + 50, y: 10 }), true);
+  assert.strictEqual(w.projectileOutOfArena({ x: -50, y: 10 }), true);
+  // Arbitrary aim vectors are normalized to the projectile speed.
+  const d = w.makeProjectile(1, 0, 0, 3, 4, 0);
+  assert.ok(Math.abs(Math.hypot(d.vx, d.vy) - w.PROJECTILE_SPEED) < 1e-6);
+});
+
+test('circle/rect hit detection is inclusive at the edge', () => {
+  assert.strictEqual(w.circleRectHit(50, 50, 5, 40, 40, 20, 20), true);
+  assert.strictEqual(w.circleRectHit(38, 50, 5, 40, 40, 20, 20), true);
+  assert.strictEqual(w.circleRectHit(30, 50, 5, 40, 40, 20, 20), false);
+});
+
 test('server delegates warzone rules to the shared module', () => {
   const root = path.join(__dirname, '..');
   const server = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
@@ -90,7 +176,11 @@ test('server delegates warzone rules to the shared module', () => {
   assert.match(server, /require\('\.\/warzone'\)/);
   assert.match(server, /warzone\.normalizeWager\(/);
   assert.match(server, /warzone\.applyWagerToCounts\(/);
-  assert.match(server, /warzone\.stepPosition\(/);
+  assert.match(server, /warzone\.resolveMove\(/);
+  assert.match(server, /warzone\.generateBarriers\(/);
+  assert.match(server, /warzone\.makeProjectile\(/);
+  assert.match(server, /warzone\.weaponDef\(/);
   assert.match(client, /warzoneStart/);
+  assert.match(client, /warzoneInput/);
   assert.doesNotMatch(client, /\bATTACK_COOLDOWN_MS\b/);
 });

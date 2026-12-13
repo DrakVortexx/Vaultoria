@@ -360,6 +360,9 @@
   .wz-status { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #9aa2cc; margin-top: 4px; }
   .wz-hint { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: 1px; color: #8b93bd; background: rgba(5,6,15,0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 8px 16px; white-space: nowrap; }
   .wz-forfeit { position: absolute; right: 20px; bottom: 18px; pointer-events: auto; }
+  .wz-weapon { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; z-index: 30; }
+  .wz-wpn { font-family: inherit; font-weight: 800; font-size: 12px; letter-spacing: 1px; padding: 9px 16px; border-radius: 12px; cursor: pointer; color: #9aa2cc; background: rgba(8,9,22,0.85); border: 1px solid rgba(255,255,255,0.14); }
+  .wz-wpn.active { color: #fff; background: linear-gradient(135deg, #ff5c8a, #d81a5c); border-color: transparent; box-shadow: 0 0 22px rgba(255,92,138,0.45); }
   .wz-card {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: min(520px, 94vw); max-height: 90vh; overflow-y: auto; pointer-events: auto;
@@ -1155,6 +1158,10 @@
       <div class="wz-actions"><button type="button" class="primary" id="wzResultClose">BACK TO GAME</button></div>
     </div>
     <button class="hud-btn warzone wz-forfeit" id="wzForfeit" type="button">FORFEIT</button>
+    <div class="wz-weapon hidden" id="wzWeaponHud">
+      <button type="button" class="wz-wpn active" id="wzWpnSword">1 &middot; SWORD</button>
+      <button type="button" class="wz-wpn" id="wzWpnBow">2 &middot; BOW</button>
+    </div>
     <div class="wz-hint" id="wzHint">WASD / Arrows to move &middot; Click or Space to attack</div>
   </div>
 
@@ -1825,6 +1832,8 @@ let wzBetType = 'none';
 let wzSelectedItem = '';
 let wzLastInput = 0;
 let wzLastHud = 0;
+// Desktop mouse aim. Only tracked for real mice so touch keeps facing-based aim.
+let wzMouse = { x: 0, y: 0, active: false };
 
 applyEventTheme();
 setInterval(applyEventTheme, 60000);
@@ -2943,6 +2952,7 @@ window.addEventListener('keydown', e => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT' && k !== 'escape') return;
   if (k === 'e' && !e.repeat) { triggerInteract(); return; }
   if (k === ' ' && !e.repeat && inArena) { wzAttack(); return; }
+  if ((k === '1' || k === '2') && !e.repeat && inArena) { wzSwap(k === '1' ? 'sword' : 'bow'); return; }
   if (k === 'escape') { closeAllModals(); return; }
   keys[k] = true; ac();
 });
@@ -3021,6 +3031,11 @@ function triggerInteract() {
   }
 })();
 canvas.addEventListener('pointerdown', () => { if (inArena) wzAttack(); });
+// Desktop aim: remember the cursor so the bow can fire toward it.
+canvas.addEventListener('pointermove', e => {
+  if (e.pointerType && e.pointerType !== 'mouse') return;
+  wzMouse.x = e.clientX; wzMouse.y = e.clientY; wzMouse.active = true;
+});
 
 function resize() {
   dpr = window.devicePixelRatio || 1;
@@ -5006,7 +5021,9 @@ function wzEnterArena(match, phase) {
       a: { x: (match.a && match.a.x) || 120, y: (match.a && match.a.y) || 271 },
       b: { x: (match.b && match.b.x) || 800, y: (match.b && match.b.y) || 271 }
     },
-    attackQueued: false, status: '', startedAt: match.startedAt || 0
+    attackQueued: false, status: '', startedAt: match.startedAt || 0,
+    barriers: match.barriers || [], projectiles: [],
+    weapon: 'sword', swapQueued: null
   };
   inArena = true;
   document.body.classList.add('wz-arena');
@@ -5037,6 +5054,7 @@ function wzRenderLobby() {
   $('wzLobby').classList.remove('hidden');
   $('wzResult').classList.add('hidden');
   $('wzForfeit').classList.add('hidden');
+  $('wzWeaponHud').classList.add('hidden');
   $('wzHint').classList.add('hidden');
   $('wzLobbyStatus').textContent = 'Agree on a bet with ' + ((m.opponent && m.opponent.username) || 'your opponent') + '. Winner takes both bets.';
   $('wzBetYou').textContent = wzFmtWager(m.you && m.you.wager);
@@ -5131,6 +5149,9 @@ function wzBeginFight(match) {
   arena.phase = 'fighting';
   arena.startedAt = match.startedAt || Date.now();
   if (match.rules) arena.rules = Object.assign(arena.rules, match.rules);
+  if (match.barriers) arena.barriers = match.barriers;
+  arena.projectiles = [];
+  arena.weapon = 'sword'; arena.swapQueued = null;
   for (const side of ['a', 'b']) {
     const p = match[side];
     if (!p) continue;
@@ -5138,6 +5159,7 @@ function wzBeginFight(match) {
     live.id = p.id; live.username = p.username; live.hp = p.hp;
     live.facing = p.facing || { x: side === 'a' ? 1 : -1, y: 0 };
     live.moving = false; live.attackAt = 0; live.fxUntil = 0;
+    live.weapon = p.weapon || 'sword';
     arena.players[side] = live;
     arena.render[side] = { x: p.x, y: p.y };
     arena.target[side] = { x: p.x, y: p.y };
@@ -5145,10 +5167,14 @@ function wzBeginFight(match) {
   $('wzLobby').classList.add('hidden');
   $('wzResult').classList.add('hidden');
   $('wzForfeit').classList.remove('hidden');
+  const myFighter = arena.players[wzMySide()];
+  if (myFighter && myFighter.weapon) arena.weapon = myFighter.weapon;
+  $('wzWeaponHud').classList.remove('hidden');
+  wzRenderWeapon();
   $('wzHint').classList.remove('hidden');
   $('wzHint').textContent = isMobile
-    ? 'Joystick to move \u00b7 Tap ATK to attack'
-    : 'WASD / Arrows to move \u00b7 Click or Space to attack';
+    ? 'Joystick to move \u00b7 Tap ATK to attack \u00b7 Tap 1 / 2 to swap'
+    : 'WASD / Arrows to move \u00b7 Click or Space to attack \u00b7 1 / 2 to swap';
   $('mobileEBtn').textContent = 'ATK';
   wzRenderHud(true);
   sfxToast();
@@ -5182,6 +5208,38 @@ function wzAttack() {
   tone(240, 0.07, 'square', 0.045);
   arena.attackQueued = true;
 }
+
+// Which arena side ("a" or "b") belongs to the local player.
+function wzMySide() {
+  if (!arena || !arena.players) return 'a';
+  const mine = me && me.id;
+  if (mine != null) {
+    if (arena.players.a && Number(arena.players.a.id) === Number(mine)) return 'a';
+    if (arena.players.b && Number(arena.players.b.id) === Number(mine)) return 'b';
+  }
+  return 'a';
+}
+
+// Swap the local duelist's weapon. Optimistic locally, resent until the server confirms.
+function wzSwap(weapon) {
+  if (!inArena || !arena || arena.phase !== 'fighting') return;
+  if (weapon !== 'sword' && weapon !== 'bow') return;
+  if (arena.weapon === weapon && arena.swapQueued === weapon) return;
+  arena.weapon = weapon;
+  arena.swapQueued = weapon;
+  wzRenderWeapon();
+  ac();
+  tone(weapon === 'bow' ? 460 : 300, 0.06, 'triangle', 0.04);
+}
+
+function wzRenderWeapon() {
+  if (!arena) return;
+  $('wzWpnSword').classList.toggle('active', arena.weapon !== 'bow');
+  $('wzWpnBow').classList.toggle('active', arena.weapon === 'bow');
+}
+
+$('wzWpnSword').addEventListener('click', () => wzSwap('sword'));
+$('wzWpnBow').addEventListener('click', () => wzSwap('bow'));
 
 function onWarzoneMatched(msg) {
   toast('WARZONE', 'Opponent found: ' + (msg.opponentName || 'unknown'), null, '#ff5c8a');
@@ -5217,10 +5275,17 @@ function onWarzoneState(msg) {
     const live = arena.players[side];
     live.hp = p.hp; live.x = p.x; live.y = p.y;
     live.facing = p.facing; live.moving = p.moving; live.connected = p.connected;
+    if (p.weapon) live.weapon = p.weapon;
     if (p.attackAt && p.attackAt !== live.attackAt) {
       live.attackAt = p.attackAt;
       live.fxUntil = p.attackAt + 220;
     }
+  }
+  arena.projectiles = msg.projectiles || [];
+  const mine = arena.players[wzMySide()];
+  if (mine && mine.weapon) {
+    if (arena.swapQueued && mine.weapon === arena.swapQueued) arena.swapQueued = null;
+    if (!arena.swapQueued && mine.weapon !== arena.weapon) { arena.weapon = mine.weapon; wzRenderWeapon(); }
   }
   wzRenderHud();
 }
@@ -5239,6 +5304,7 @@ function onWarzoneResult(msg) {
   $('wzResult').classList.remove('hidden');
   $('wzLobby').classList.add('hidden');
   $('wzForfeit').classList.add('hidden');
+  $('wzWeaponHud').classList.add('hidden');
   $('wzHint').classList.add('hidden');
   shock(youWon ? '#ffb648' : '#7c5cff');
   sfxToast();
@@ -5265,8 +5331,21 @@ function wzFrame(now, dt) {
     const iy = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
     if (now - wzLastInput >= 70) {
       wzLastInput = now;
-      wsSend({ type: 'warzoneInput', ix, iy, attack: !!arena.attackQueued });
+      const input = { type: 'warzoneInput', ix, iy, attack: !!arena.attackQueued };
       arena.attackQueued = false;
+      if (arena.swapQueued) input.swap = arena.swapQueued;
+      if (!isMobile && wzMouse.active) {
+        const t = wzArenaTransform();
+        const r = arena.render[wzMySide()];
+        if (r) {
+          const fw = arena.rules.fighterW || 40, fh = arena.rules.fighterH || 58;
+          const mx = (wzMouse.x - t.ox) / t.scale;
+          const my = (wzMouse.y - t.oy) / t.scale;
+          input.aimX = mx - (r.x + fw / 2);
+          input.aimY = my - (r.y + fh / 2);
+        }
+      }
+      wsSend(input);
     }
     for (const side of ['a', 'b']) {
       const r = arena.render[side], t = arena.target[side];
@@ -5280,12 +5359,10 @@ function wzFrame(now, dt) {
   drawArena(now);
 }
 
-function drawArena(now) {
+// Screen transform for the arena: screen = arena * scale + offset.
+function wzArenaTransform() {
   const rules = (arena && arena.rules) || {};
   const aw = rules.arenaW || 960, ah = rules.arenaH || 600;
-  const fw = rules.fighterW || 40, fh = rules.fighterH || 58;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, viewW, viewH);
   const padX = Math.max(12, Math.min(40, viewW * 0.04));
   const padTop = Math.min(120, Math.max(84, viewH * 0.16));
   const padBottom = Math.min(96, Math.max(64, viewH * 0.12));
@@ -5294,6 +5371,16 @@ function drawArena(now) {
   const scale = Math.max(0.05, Math.min(availW / aw, availH / ah));
   const ox = (viewW - aw * scale) / 2;
   const oy = padTop + (availH - ah * scale) / 2;
+  return { aw, ah, scale, ox, oy };
+}
+
+function drawArena(now) {
+  const rules = (arena && arena.rules) || {};
+  const fw = rules.fighterW || 40, fh = rules.fighterH || 58;
+  const t = wzArenaTransform();
+  const aw = t.aw, ah = t.ah, scale = t.scale, ox = t.ox, oy = t.oy;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, viewW, viewH);
   ctx.save();
   ctx.translate(ox, oy);
   ctx.scale(scale, scale);
@@ -5309,6 +5396,17 @@ function drawArena(now) {
   ctx.lineWidth = 1;
   for (let x = 60; x < aw; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ah); ctx.stroke(); }
   for (let y = 60; y < ah; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(aw, y); ctx.stroke(); }
+  const barriers = (arena && arena.barriers) || [];
+  for (const b of barriers) {
+    ctx.fillStyle = '#1b1636';
+    ctx.strokeStyle = 'rgba(124,92,255,0.6)';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = 'rgba(124,92,255,0.4)';
+    ctx.shadowBlur = 16;
+    rr(b.x, b.y, b.w, b.h, 8);
+    ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
   if (arena) {
     for (const side of ['a', 'b']) {
       const p = arena.players[side], r = arena.render[side];
@@ -5333,6 +5431,16 @@ function drawArena(now) {
         ctx.restore();
       }
     }
+  }
+  const projectiles = (arena && arena.projectiles) || [];
+  for (const pr of projectiles) {
+    ctx.fillStyle = '#ffe08a';
+    ctx.shadowColor = '#ffb648';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(pr.x, pr.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
   }
   ctx.restore();
 }

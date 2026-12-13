@@ -19,6 +19,27 @@ const MIN_MONEY_WAGER = 1000;
 const MAX_MONEY_WAGER = 1000000000000;
 const MAX_ITEM_QTY = 12;
 
+// Weapons. Every duelist spawns holding both and swaps with 1 / 2.
+const WEAPON_SWORD = 'sword';
+const WEAPON_BOW = 'bow';
+const BOW_DAMAGE = 7;
+const BOW_COOLDOWN_MS = 950;
+const BOW_LIFETIME_MS = 1600;
+const PROJECTILE_SPEED = 520;
+const PROJECTILE_RADIUS = 7;
+const WEAPONS = {
+  [WEAPON_SWORD]: { id: WEAPON_SWORD, name: 'Sword', damage: ATTACK_DAMAGE, cooldownMs: ATTACK_COOLDOWN_MS, melee: true },
+  [WEAPON_BOW]: { id: WEAPON_BOW, name: 'Bow', damage: BOW_DAMAGE, cooldownMs: BOW_COOLDOWN_MS, melee: false }
+};
+
+// Random cover so the bow does not dominate the arena.
+const BARRIER_COUNT = 6;
+const BARRIER_MIN_W = 70;
+const BARRIER_MAX_W = 150;
+const BARRIER_MIN_H = 70;
+const BARRIER_MAX_H = 150;
+const SPAWN_CLEAR_RADIUS = 150;
+
 function clampInt(value, min, max, fallback) {
   const n = Math.floor(Number(value));
   if (!Number.isFinite(n)) return fallback;
@@ -110,8 +131,113 @@ function inAttackRange(attacker, target) {
   return (dx / dist) * (fx / flen) + (dy / dist) * (fy / flen) > 0;
 }
 
-function canAttack(now, lastAttackAt) {
-  return Number(now) - Number(lastAttackAt || 0) >= ATTACK_COOLDOWN_MS;
+function canAttack(now, lastAttackAt, cooldownMs) {
+  const cd = Number.isFinite(Number(cooldownMs)) ? Number(cooldownMs) : ATTACK_COOLDOWN_MS;
+  return Number(now) - Number(lastAttackAt || 0) >= cd;
+}
+
+function weaponDef(id) { return WEAPONS[id] || WEAPONS[WEAPON_SWORD]; }
+function normalizeWeapon(id) { return WEAPONS[id] ? id : WEAPON_SWORD; }
+
+function mulberry32(seed) {
+  let t = seed >>> 0;
+  return function () {
+    t = (t + 0x6D2B79F5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function circleRectHit(cx, cy, r, rx, ry, rw, rh) {
+  const nx = Math.max(rx, Math.min(cx, rx + rw));
+  const ny = Math.max(ry, Math.min(cy, ry + rh));
+  return Math.hypot(cx - nx, cy - ny) <= r;
+}
+
+// Deterministic cover layout shared by both fighters. Seed makes it stable
+// per match so a reconnect rebuilds the exact same arena.
+function generateBarriers(count, seed) {
+  const n = clampInt(count, 0, 30, BARRIER_COUNT);
+  const rnd = mulberry32((seed >>> 0) || 1);
+  const margin = 24;
+  const spawns = [
+    { x: 120 + FIGHTER_W / 2, y: (ARENA_H - FIGHTER_H) / 2 },
+    { x: ARENA_W - 120 - FIGHTER_W / 2, y: (ARENA_H - FIGHTER_H) / 2 }
+  ];
+  const out = [];
+  let attempts = 0;
+  while (out.length < n && attempts < n * 40) {
+    attempts++;
+    const w = Math.round(BARRIER_MIN_W + rnd() * (BARRIER_MAX_W - BARRIER_MIN_W));
+    const h = Math.round(BARRIER_MIN_H + rnd() * (BARRIER_MAX_H - BARRIER_MIN_H));
+    const rect = {
+      x: Math.round(margin + rnd() * (ARENA_W - margin * 2 - w)),
+      y: Math.round(margin + rnd() * (ARENA_H - margin * 2 - h)),
+      w, h
+    };
+    let bad = false;
+    for (const s of spawns) {
+      const cx = Math.max(rect.x, Math.min(s.x, rect.x + rect.w));
+      const cy = Math.max(rect.y, Math.min(s.y, rect.y + rect.h));
+      if (Math.hypot(cx - s.x, cy - s.y) < SPAWN_CLEAR_RADIUS) { bad = true; break; }
+    }
+    if (!bad) for (const other of out) { if (rectsOverlap(rect, other)) { bad = true; break; } }
+    if (bad) continue;
+    out.push(rect);
+  }
+  return out;
+}
+
+function fighterBody(x, y) { return { x, y, w: FIGHTER_W, h: FIGHTER_H }; }
+
+function hitsBarrier(body, barriers) {
+  if (!barriers || !barriers.length) return false;
+  for (const b of barriers) if (rectsOverlap(body, b)) return true;
+  return false;
+}
+
+// Move with arena clamp (stepPosition) but stop at barriers using
+// axis-separated resolution so a fighter slides along cover instead of sticking.
+function resolveMove(pos, ix, iy, dtSec, barriers) {
+  const target = stepPosition(pos, ix, iy, dtSec);
+  const startX = Number(pos.x) || 0;
+  const startY = Number(pos.y) || 0;
+  let x = startX, y = startY;
+  if (!hitsBarrier(fighterBody(target.x, startY), barriers)) x = target.x;
+  if (!hitsBarrier(fighterBody(x, target.y), barriers)) y = target.y;
+  return { x, y };
+}
+
+function makeProjectile(ownerId, x, y, dirX, dirY, now) {
+  let dx = Number(dirX) || 0;
+  let dy = Number(dirY) || 0;
+  const len = Math.hypot(dx, dy);
+  if (len < 0.001) { dx = 0; dy = 1; } else { dx /= len; dy /= len; }
+  return {
+    ownerId: Number(ownerId),
+    x: Number(x) || 0,
+    y: Number(y) || 0,
+    vx: dx * PROJECTILE_SPEED,
+    vy: dy * PROJECTILE_SPEED,
+    r: PROJECTILE_RADIUS,
+    expiresAt: Number(now) + BOW_LIFETIME_MS
+  };
+}
+
+function stepProjectile(proj, dtSec) {
+  const dt = Math.max(0, Number(dtSec) || 0);
+  return { x: Number(proj.x) + Number(proj.vx) * dt, y: Number(proj.y) + Number(proj.vy) * dt };
+}
+
+function projectileExpired(proj, now) { return Number(now) >= Number(proj.expiresAt); }
+
+function projectileOutOfArena(proj) {
+  return proj.x < -20 || proj.x > ARENA_W + 20 || proj.y < -20 || proj.y > ARENA_H + 20;
 }
 
 function decideTimeout(hpA, hpB) {
@@ -139,6 +265,20 @@ module.exports = {
   MIN_MONEY_WAGER,
   MAX_MONEY_WAGER,
   MAX_ITEM_QTY,
+  WEAPON_SWORD,
+  WEAPON_BOW,
+  WEAPONS,
+  BOW_DAMAGE,
+  BOW_COOLDOWN_MS,
+  BOW_LIFETIME_MS,
+  PROJECTILE_SPEED,
+  PROJECTILE_RADIUS,
+  BARRIER_COUNT,
+  BARRIER_MIN_W,
+  BARRIER_MAX_W,
+  BARRIER_MIN_H,
+  BARRIER_MAX_H,
+  SPAWN_CLEAR_RADIUS,
   clampInt,
   normalizeWager,
   moneyOf,
@@ -147,5 +287,17 @@ module.exports = {
   facingFromInput,
   inAttackRange,
   canAttack,
+  weaponDef,
+  normalizeWeapon,
+  rectsOverlap,
+  circleRectHit,
+  generateBarriers,
+  fighterBody,
+  hitsBarrier,
+  resolveMove,
+  makeProjectile,
+  stepProjectile,
+  projectileExpired,
+  projectileOutOfArena,
   decideTimeout
 };

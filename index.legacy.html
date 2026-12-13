@@ -360,6 +360,9 @@
   .wz-status { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #9aa2cc; margin-top: 4px; }
   .wz-hint { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: 1px; color: #8b93bd; background: rgba(5,6,15,0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 8px 16px; white-space: nowrap; }
   .wz-forfeit { position: absolute; right: 20px; bottom: 18px; pointer-events: auto; }
+  .wz-weapon { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; z-index: 30; }
+  .wz-wpn { font-family: inherit; font-weight: 800; font-size: 12px; letter-spacing: 1px; padding: 9px 16px; border-radius: 12px; cursor: pointer; color: #9aa2cc; background: rgba(8,9,22,0.85); border: 1px solid rgba(255,255,255,0.14); }
+  .wz-wpn.active { color: #fff; background: linear-gradient(135deg, #ff5c8a, #d81a5c); border-color: transparent; box-shadow: 0 0 22px rgba(255,92,138,0.45); }
   .wz-card {
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: min(520px, 94vw); max-height: 90vh; overflow-y: auto; pointer-events: auto;
@@ -1156,6 +1159,10 @@
       <div class="wz-actions"><button type="button" class="primary" id="wzResultClose">BACK TO GAME</button></div>
     </div>
     <button class="hud-btn warzone wz-forfeit" id="wzForfeit" type="button">FORFEIT</button>
+    <div class="wz-weapon hidden" id="wzWeaponHud">
+      <button type="button" class="wz-wpn active" id="wzWpnSword">1 &middot; SWORD</button>
+      <button type="button" class="wz-wpn" id="wzWpnBow">2 &middot; BOW</button>
+    </div>
     <div class="wz-hint" id="wzHint">WASD / Arrows to move &middot; Click or Space to attack</div>
   </div>
 
