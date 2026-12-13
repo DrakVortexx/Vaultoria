@@ -542,6 +542,20 @@ function showItemTooltip(e, itemKey, rar, mut, baseValue, mult) {
 function hideItemTooltip() {
   tooltipEl.classList.remove('visible');
 }
+function showTooltip(anchorEl, html) {
+  var rect = anchorEl.getBoundingClientRect();
+  tooltipEl.innerHTML = html;
+  var x = rect.right + 12;
+  var y = rect.top;
+  if (x + 280 > window.innerWidth) x = rect.left - 292;
+  if (y + 150 > window.innerHeight) y = window.innerHeight - 150;
+  tooltipEl.style.left = x + 'px';
+  tooltipEl.style.top = y + 'px';
+  tooltipEl.classList.add('visible');
+}
+function hideTooltip() {
+  tooltipEl.classList.remove('visible');
+}
 document.addEventListener('click', function (e) {
   if (!e.target || e.target.getAttribute('data-codex') !== '1') hideItemTooltip();
 }, false);
