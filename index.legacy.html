@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Vaultoria</title>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%236d4dff'/%3E%3Cstop offset='50%25' stop-color='%23b14dff'/%3E%3Cstop offset='100%25' stop-color='%23ff5c8a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='12' fill='url(%23g)'/%3E%3Cpath d='M18 16 L32 48 L46 16 L40 16 L32 34 L24 16 Z' fill='%23fff' opacity='0.9'/%3E%3C/svg%3E">
 <style>
@@ -80,6 +81,16 @@
     box-shadow: 0 24px 48px rgba(0,0,0,0.5);
     backdrop-filter: blur(16px);
   }
+  .auth-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; color: #64748b; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.08); }
+  .cg-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-family: inherit; font-size: 15px; font-weight: 700; padding: 12px; border-radius: 10px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.12); color: #fff;
+    background: linear-gradient(135deg, #ff5c00 0%, #ff8a00 100%);
+    box-shadow: 0 4px 14px rgba(255,92,0,0.25); transition: filter 0.2s, transform 0.1s; }
+  .cg-btn:hover { filter: brightness(1.08); }
+  .cg-btn:active { transform: scale(0.99); }
+  .cg-btn:disabled { opacity: 0.6; cursor: default; }
   .brand { 
     font-size: 32px; 
     font-weight: 700; 
@@ -963,6 +974,8 @@
         <div class="err" id="authError"></div>
         <button type="submit" id="authSubmit" class="btn big">Sign In</button>
       </form>
+      <div class="auth-divider" id="cgDivider" style="display:none">or</div>
+      <button type="button" id="cgLoginBtn" class="cg-btn" style="display:none">Sign in with CrazyGames</button>
     </div>
   </div>
 

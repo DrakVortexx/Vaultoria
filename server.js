@@ -757,6 +757,46 @@ async function contributeToBoss(client, userId, dmg, value) {
 }
 
 /* ---------------------------------------------------------------
+ * CrazyGames account integration
+ * ------------------------------------------------------------- */
+// Verifies a CrazyGames user token with their public auth endpoint.
+// Returns { userId, username } on success, or null on any failure.
+async function verifyCrazyGamesToken(token) {
+  if (typeof fetch !== 'function') return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  try {
+    const resp = await fetch('https://sdk.crazygames.com/authenticate?token=' + encodeURIComponent(token), { signal: ctrl.signal });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    if (!data || !data.userId) return null;
+    return { userId: String(data.userId), username: String(data.username || '') };
+  } catch (e) {
+    console.error('[crazygames verify]', e.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Turn a CrazyGames display name into a game-legal username (3-20 chars, A-Za-z0-9_).
+function cgUsernameBase(name) {
+  const s = String(name || '').replace(/[^A-Za-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20);
+  if (s.length < 3 || usernameHasBadWord(s)) return ('Keeper_' + Math.floor(1000 + Math.random() * 9000));
+  return s;
+}
+
+// Find an unused username derived from `base`, appending a number if taken.
+async function pickFreeUsername(base) {
+  for (let i = 0; i < 50; i++) {
+    const candidate = i === 0 ? base : (base.slice(0, 20 - String(i).length) + i);
+    const taken = await pool.query('SELECT 1 FROM users WHERE lower(username) = lower($1)', [candidate]);
+    if (!taken.rowCount) return candidate;
+  }
+  return ('Keeper_' + Math.floor(100000 + Math.random() * 900000));
+}
+
+/* ---------------------------------------------------------------
  * Auth routes
  * ------------------------------------------------------------- */
 app.post('/api/register', dbReady, async (req, res) => {
@@ -818,6 +858,55 @@ app.post('/api/login', dbReady, async (req, res) => {
   } catch (e) {
     console.error('[login]', e.message);
     res.status(500).json({ error: 'Could not sign in' });
+  }
+});
+
+// Sign in (or auto-register) with a CrazyGames account. The game account is
+// tied to the CrazyGames user id, so the same CG player always gets the same
+// keeper. Required for CrazyGames account-integration approval.
+app.post('/api/auth/crazygames', dbReady, async (req, res) => {
+  try {
+    const cgToken = String((req.body && req.body.token) || '').trim();
+    if (!cgToken) return res.status(400).json({ error: 'Missing CrazyGames token' });
+    const info = await verifyCrazyGamesToken(cgToken);
+    if (!info) return res.status(401).json({ error: 'Could not verify your CrazyGames account' });
+
+    const { rows } = await pool.query(
+      'SELECT id, username, is_admin, banned_until FROM users WHERE crazygames_id = $1',
+      [info.userId]
+    );
+    let user = rows[0];
+    let created = false;
+
+    if (!user) {
+      const username = await pickFreeUsername(cgUsernameBase(info.username));
+      const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+      const ins = await pool.query(
+        'INSERT INTO users (username, password_hash, is_admin, crazygames_id) VALUES ($1, $2, FALSE, $3) RETURNING id, username, is_admin, banned_until',
+        [username, hash, info.userId]
+      );
+      user = ins.rows[0];
+      created = true;
+      await pool.query(
+        'INSERT INTO player_state (user_id, money) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+        [user.id, STARTER_MONEY]
+      );
+    }
+
+    if (user.banned_until && new Date(user.banned_until).getTime() > Date.now()) {
+      const mins = Math.ceil((new Date(user.banned_until).getTime() - Date.now()) / 60000);
+      return res.status(403).json({ error: 'You are banned. Try again in ' + mins + ' min.' });
+    }
+
+    res.json({
+      token: signToken(user),
+      user: { id: user.id, username: user.username, isAdmin: !!user.is_admin },
+      created
+    });
+  } catch (e) {
+    if (e.code === '23505') return res.status(409).json({ error: 'Could not link CrazyGames account, please try again' });
+    console.error('[crazygames auth]', e.message);
+    res.status(500).json({ error: 'Could not sign in with CrazyGames' });
   }
 });
 

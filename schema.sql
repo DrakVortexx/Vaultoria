@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS users (
   is_admin      BOOLEAN     NOT NULL DEFAULT FALSE,
   banned_until  TIMESTAMPTZ,
   muted_until   TIMESTAMPTZ,
+  crazygames_id TEXT        UNIQUE,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -137,6 +138,7 @@ CREATE TABLE IF NOT EXISTS warzone_matches (
 ALTER TABLE users            ADD COLUMN IF NOT EXISTS is_admin      BOOLEAN     NOT NULL DEFAULT FALSE;
 ALTER TABLE users            ADD COLUMN IF NOT EXISTS banned_until  TIMESTAMPTZ;
 ALTER TABLE users            ADD COLUMN IF NOT EXISTS muted_until   TIMESTAMPTZ;
+ALTER TABLE users            ADD COLUMN IF NOT EXISTS crazygames_id TEXT;
 
 -- Remove world names from database (server-side only now)
 ALTER TABLE worlds            DROP COLUMN IF EXISTS name;
@@ -189,6 +191,7 @@ CREATE INDEX IF NOT EXISTS idx_bazaar_active      ON bazaar_listings (sold, crea
 CREATE INDEX IF NOT EXISTS idx_friendships_user   ON friendships (user_id);
 CREATE INDEX IF NOT EXISTS idx_friendships_friend ON friendships (friend_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower ON users (lower(username));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_crazygames_id   ON users (crazygames_id) WHERE crazygames_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_boss_active        ON bosses (defeated_at);
 CREATE INDEX IF NOT EXISTS idx_store_purchases    ON store_purchases (user_id);
 CREATE INDEX IF NOT EXISTS idx_warzone_a          ON warzone_matches (player_a, started_at DESC);

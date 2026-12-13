@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Vaultoria</title>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%236d4dff'/%3E%3Cstop offset='50%25' stop-color='%23b14dff'/%3E%3Cstop offset='100%25' stop-color='%23ff5c8a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='12' fill='url(%23g)'/%3E%3Cpath d='M18 16 L32 48 L46 16 L40 16 L32 34 L24 16 Z' fill='%23fff' opacity='0.9'/%3E%3C/svg%3E">
 <style>
@@ -80,6 +81,16 @@
     box-shadow: 0 24px 48px rgba(0,0,0,0.5);
     backdrop-filter: blur(16px);
   }
+  .auth-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; color: #64748b; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,0.08); }
+  .cg-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-family: inherit; font-size: 15px; font-weight: 700; padding: 12px; border-radius: 10px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,0.12); color: #fff;
+    background: linear-gradient(135deg, #ff5c00 0%, #ff8a00 100%);
+    box-shadow: 0 4px 14px rgba(255,92,0,0.25); transition: filter 0.2s, transform 0.1s; }
+  .cg-btn:hover { filter: brightness(1.08); }
+  .cg-btn:active { transform: scale(0.99); }
+  .cg-btn:disabled { opacity: 0.6; cursor: default; }
   .brand { 
     font-size: 32px; 
     font-weight: 700; 
@@ -962,6 +973,8 @@
         <div class="err" id="authError"></div>
         <button type="submit" id="authSubmit" class="btn big">Sign In</button>
       </form>
+      <div class="auth-divider" id="cgDivider" style="display:none">or</div>
+      <button type="button" id="cgLoginBtn" class="cg-btn" style="display:none">Sign in with CrazyGames</button>
     </div>
   </div>
 
@@ -2099,6 +2112,70 @@ $('authForm').addEventListener('submit', async e => {
     $('authSubmit').disabled = false;
   }
 });
+
+/* =============================================================
+ * CRAZYGAMES ACCOUNT SIGN-IN
+ * Only available when the game runs on CrazyGames. Signs the player
+ * into a game account linked to their CrazyGames user id.
+ * ============================================================= */
+const CG = (window.CrazyGames && window.CrazyGames.SDK) || null;
+function cgAvailable() {
+  try { return !!(CG && CG.user && CG.user.isUserAccountAvailable); } catch (e) { return false; }
+}
+function showCrazyGamesLogin(on) {
+  $('cgDivider').style.display = on ? 'flex' : 'none';
+  $('cgLoginBtn').style.display = on ? 'flex' : 'none';
+}
+async function initCrazyGames() {
+  if (!CG) return;
+  try { if (CG.init) await CG.init(); } catch (e) {}
+  showCrazyGamesLogin(cgAvailable());
+}
+async function crazyLogin() {
+  if (!CG || !CG.user) { $('authError').textContent = 'CrazyGames sign-in is only available on CrazyGames.'; return; }
+  const btn = $('cgLoginBtn');
+  $('authError').textContent = '';
+  btn.disabled = true;
+  try {
+    let cgToken = null;
+    try { cgToken = await CG.user.getUserToken(); } catch (e) { cgToken = null; }
+    if (!cgToken) {
+      // Ask the player to sign in to their CrazyGames account, then retry.
+      try { await CG.user.showAuthPrompt(); } catch (e) {}
+      try { cgToken = await CG.user.getUserToken(); } catch (e) { cgToken = null; }
+    }
+    if (!cgToken) { $('authError').textContent = 'Could not reach your CrazyGames account. Please try again.'; return; }
+    const data = await api('/auth/crazygames', { method: 'POST', body: JSON.stringify({ token: cgToken }) });
+    token = data.token; localStorage.setItem('vaultoria_token', token);
+    me = data.user;
+    await loadMe();
+    toast('WELCOME', 'Signed in with CrazyGames as ' + me.username, null, '#4fd1ff');
+  } catch (err) {
+    $('authError').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+// Silently sign in a player who is already logged into CrazyGames (no prompt).
+async function trySilentCrazyLogin() {
+  if (!CG || !CG.user || localStorage.getItem('vaultoria_token')) return false;
+  try { if (CG.init) await CG.init(); } catch (e) {}
+  if (!cgAvailable()) return false;
+  let who = null;
+  try { who = await CG.user.getUser(); } catch (e) { who = null; }
+  if (!who) return false;
+  let cgToken = null;
+  try { cgToken = await CG.user.getUserToken(); } catch (e) { cgToken = null; }
+  if (!cgToken) return false;
+  const data = await api('/auth/crazygames', { method: 'POST', body: JSON.stringify({ token: cgToken }) });
+  token = data.token; localStorage.setItem('vaultoria_token', token);
+  me = data.user;
+  await loadMe();
+  toast('WELCOME BACK', 'Signed in with CrazyGames as ' + me.username, null, '#4fd1ff');
+  return true;
+}
+$('cgLoginBtn').addEventListener('click', crazyLogin);
+initCrazyGames();
 
 async function loadMe() {
   const data = await api('/me');
@@ -5727,7 +5804,12 @@ setAuthMode('login');
 requestAnimationFrame(frame);
 
 (async function boot() {
-  if (!token) { showScreen('auth'); return; }
+  if (!token) {
+    let auto = false;
+    try { auto = await trySilentCrazyLogin(); } catch (e) { auto = false; }
+    if (auto) return;
+    showScreen('auth'); return;
+  }
   try {
     await loadMe();
     const pendingJoin = localStorage.getItem('vaultoria_pending_join');
