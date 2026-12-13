@@ -628,6 +628,7 @@ var wzLastHud = 0;
 applyEventTheme();
 setInterval(applyEventTheme, 60000);
 var actx = null;
+var cgMuted = false;
 function ac() {
   if (!actx) {
     try {
@@ -637,6 +638,7 @@ function ac() {
   return actx;
 }
 function tone(freq, dur, type, vol, when, slide) {
+  if (cgMuted) return;
   var c = ac();
   if (!c) return;
   var t = c.currentTime + (when || 0);
@@ -886,8 +888,17 @@ function showScreen(name) {
   $('gameHud').classList.toggle('hidden', name !== 'game');
   var mc = $('mobileControls');
   if (mc) mc.classList.toggle('hidden', !(name === 'game' && isMobile));
+  var wasGame = inGame;
   inGame = name === 'game';
   if (name !== 'game') closeAllModals();
+  if (name === 'auth' || name === 'dash') cgFinishLoading();
+  if (inGame && !wasGame) {
+    cgGameplayStart();
+    if (currentServer) cgEnterRoom(currentServer.id);
+  } else if (!inGame && wasGame) {
+    cgGameplayStop();
+    cgLeaveRoom();
+  }
 }
 var authMode = 'login';
 $('tabLogin').addEventListener('click', function () {
@@ -1204,7 +1215,150 @@ function _trySilentCrazyLogin() {
   return _trySilentCrazyLogin.apply(this, arguments);
 }
 $('cgLoginBtn').addEventListener('click', crazyLogin);
-initCrazyGames();
+function cgSDK() {
+  try {
+    return window.CrazyGames && window.CrazyGames.SDK || null;
+  } catch (e) {
+    return null;
+  }
+}
+function cgGame() {
+  try {
+    var s = cgSDK();
+    return s && s.game || null;
+  } catch (e) {
+    return null;
+  }
+}
+var cgPostLoginDone = false;
+var cgPendingRoom = null;
+var cgSdkReady = false;
+var cgScreenShown = false;
+var cgLoadingDone = false;
+function cgApplyMute() {
+  var m = false;
+  try {
+    var g = cgGame();
+    m = !!(g && g.settings && g.settings.muteAudio);
+  } catch (e) {
+    m = false;
+  }
+  cgMuted = m;
+}
+function cgLoadingStart() {
+  try {
+    var g = cgGame();
+    if (g && g.loadingStart) g.loadingStart();
+  } catch (e) {}
+}
+function cgLoadingStop() {
+  try {
+    var g = cgGame();
+    if (g && g.loadingStop) g.loadingStop();
+  } catch (e) {}
+}
+function cgFinishLoading() {
+  cgScreenShown = true;
+  cgTryFinishLoading();
+}
+function cgTryFinishLoading() {
+  if (!cgSdkReady || !cgScreenShown || cgLoadingDone) return;
+  cgLoadingDone = true;
+  cgLoadingStop();
+}
+function cgGameplayStart() {
+  try {
+    var g = cgGame();
+    if (g && g.gameplayStart) g.gameplayStart();
+  } catch (e) {}
+}
+function cgGameplayStop() {
+  try {
+    var g = cgGame();
+    if (g && g.gameplayStop) g.gameplayStop();
+  } catch (e) {}
+}
+function cgHappytime() {
+  try {
+    var g = cgGame();
+    if (g && g.happytime) g.happytime();
+  } catch (e) {}
+}
+function cgEnterRoom(sid) {
+  var g = cgGame();
+  if (!g || !sid) return;
+  var room = String(sid);
+  try {
+    g.updateRoom({
+      roomId: room,
+      isJoinable: true,
+      inviteParams: {
+        serverId: room
+      }
+    });
+  } catch (e) {}
+  try {
+    if (g.showInviteButton) g.showInviteButton({
+      serverId: room
+    });
+  } catch (e) {}
+}
+function cgLeaveRoom() {
+  var g = cgGame();
+  if (!g) return;
+  try {
+    if (g.hideInviteButton) g.hideInviteButton();
+  } catch (e) {}
+  try {
+    if (g.leftRoom) g.leftRoom();
+  } catch (e) {}
+}
+function cgJoinInvite(params) {
+  var sid = parseInt(params && (params.serverId || params.roomId) || '', 10);
+  if (!sid) return;
+  if (token && me) enterServer(sid, 'World ' + sid);else {
+    cgPendingRoom = sid;
+    localStorage.setItem('vaultoria_pending_join', String(sid));
+  }
+}
+function cgAfterLogin() {
+  if (cgPostLoginDone) return;
+  cgPostLoginDone = true;
+  var pending = cgPendingRoom || localStorage.getItem('vaultoria_pending_join');
+  if (pending) {
+    cgPendingRoom = null;
+    localStorage.removeItem('vaultoria_pending_join');
+    var sid = parseInt(pending, 10);
+    if (sid) {
+      enterServer(sid, 'World ' + sid);
+      return;
+    }
+  }
+  var g = cgGame();
+  if (g && g.isInstantMultiplayer) play();
+}
+function initCgGame() {
+  var g = cgGame();
+  if (!g) return;
+  cgSdkReady = true;
+  cgLoadingStart();
+  cgApplyMute();
+  try {
+    if (g.addSettingsChangeListener) g.addSettingsChangeListener(cgApplyMute);
+  } catch (e) {}
+  try {
+    if (g.addJoinRoomListener) g.addJoinRoomListener(cgJoinInvite);
+  } catch (e) {}
+  var inv = null;
+  try {
+    inv = g.inviteParams;
+  } catch (e) {
+    inv = null;
+  }
+  if (inv) cgJoinInvite(inv);
+  cgTryFinishLoading();
+}
+initCrazyGames().then(initCgGame).catch(function () {});
 function loadMe() {
   return _loadMe.apply(this, arguments);
 }
@@ -1237,6 +1391,7 @@ function _loadMe() {
               return toast("DAILY REWARD \xB7 DAY " + data.login.day, data.login.streak + ' day streak', '$' + fmt(data.login.reward), '#ffb648');
             }, 600);
           }
+          cgAfterLogin();
         case 2:
           return _context31.a(2);
       }
@@ -7111,6 +7266,7 @@ function onBossDefeated(info) {
   renderBossUi();
   toast('BOSS DEFEATED!', info.name + ' has fallen', '$' + fmt(info.pool) + ' pool', '#ff5c8a');
   burst(window.innerWidth / 2, window.innerHeight * 0.35, RARITIES[5]);
+  cgHappytime();
 }
 setInterval(refreshBossPayout, 6000);
 var TUTORIAL = [{

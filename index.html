@@ -1881,8 +1881,10 @@ setInterval(applyEventTheme, 60000);
  * FX
  * ============================================================= */
 let actx = null;
+let cgMuted = false; // CrazyGames SDK mute takes priority over in-game audio
 function ac() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return actx; }
 function tone(freq, dur, type, vol, when, slide) {
+  if (cgMuted) return;
   const c = ac(); if (!c) return;
   const t = c.currentTime + (when || 0);
   const o = c.createOscillator(), g = c.createGain();
@@ -2072,8 +2074,13 @@ function showScreen(name) {
   $('gameHud').classList.toggle('hidden', name !== 'game');
   const mc = $('mobileControls');
   if (mc) mc.classList.toggle('hidden', !(name === 'game' && isMobile));
+  const wasGame = inGame;
   inGame = (name === 'game');
   if (name !== 'game') closeAllModals();
+  // CrazyGames: report loading/gameplay transitions.
+  if (name === 'auth' || name === 'dash') cgFinishLoading();
+  if (inGame && !wasGame) { cgGameplayStart(); if (currentServer) cgEnterRoom(currentServer.id); }
+  else if (!inGame && wasGame) { cgGameplayStop(); cgLeaveRoom(); }
 }
 
 /* =============================================================
@@ -2175,7 +2182,85 @@ async function trySilentCrazyLogin() {
   return true;
 }
 $('cgLoginBtn').addEventListener('click', crazyLogin);
-initCrazyGames();
+
+/* =============================================================
+ * CRAZYGAMES GAME MODULE
+ * Audio muting, loading/gameplay events and multiplayer rooms
+ * (invite link/button + instant multiplayer lobby). These are
+ * required for a multiplayer game to pass CrazyGames review.
+ * ============================================================= */
+function cgSDK() { try { return (window.CrazyGames && window.CrazyGames.SDK) || null; } catch (e) { return null; } }
+function cgGame() { try { const s = cgSDK(); return (s && s.game) || null; } catch (e) { return null; } }
+
+let cgPostLoginDone = false;
+let cgPendingRoom = null;
+let cgSdkReady = false;
+let cgScreenShown = false;
+let cgLoadingDone = false;
+
+function cgApplyMute() {
+  let m = false;
+  try { const g = cgGame(); m = !!(g && g.settings && g.settings.muteAudio); } catch (e) { m = false; }
+  cgMuted = m;
+}
+function cgLoadingStart() { try { const g = cgGame(); if (g && g.loadingStart) g.loadingStart(); } catch (e) {} }
+function cgLoadingStop() { try { const g = cgGame(); if (g && g.loadingStop) g.loadingStop(); } catch (e) {} }
+function cgFinishLoading() { cgScreenShown = true; cgTryFinishLoading(); }
+function cgTryFinishLoading() {
+  if (!cgSdkReady || !cgScreenShown || cgLoadingDone) return;
+  cgLoadingDone = true;
+  cgLoadingStop();
+}
+function cgGameplayStart() { try { const g = cgGame(); if (g && g.gameplayStart) g.gameplayStart(); } catch (e) {} }
+function cgGameplayStop() { try { const g = cgGame(); if (g && g.gameplayStop) g.gameplayStop(); } catch (e) {} }
+function cgHappytime() { try { const g = cgGame(); if (g && g.happytime) g.happytime(); } catch (e) {} }
+
+// Advertise the world we are in as a joinable room so friends can invite/join.
+function cgEnterRoom(sid) {
+  const g = cgGame(); if (!g || !sid) return;
+  const room = String(sid);
+  try { g.updateRoom({ roomId: room, isJoinable: true, inviteParams: { serverId: room } }); } catch (e) {}
+  try { if (g.showInviteButton) g.showInviteButton({ serverId: room }); } catch (e) {}
+}
+function cgLeaveRoom() {
+  const g = cgGame(); if (!g) return;
+  try { if (g.hideInviteButton) g.hideInviteButton(); } catch (e) {}
+  try { if (g.leftRoom) g.leftRoom(); } catch (e) {}
+}
+// Route a player to the world an invite points at (or queue it until signed in).
+function cgJoinInvite(params) {
+  const sid = parseInt((params && (params.serverId || params.roomId)) || '', 10);
+  if (!sid) return;
+  if (token && me) enterServer(sid, 'World ' + sid);
+  else { cgPendingRoom = sid; localStorage.setItem('vaultoria_pending_join', String(sid)); }
+}
+// After sign-in: honour an invite link or an instant-multiplayer lobby request.
+function cgAfterLogin() {
+  if (cgPostLoginDone) return;
+  cgPostLoginDone = true;
+  const pending = cgPendingRoom || localStorage.getItem('vaultoria_pending_join');
+  if (pending) {
+    cgPendingRoom = null; localStorage.removeItem('vaultoria_pending_join');
+    const sid = parseInt(pending, 10);
+    if (sid) { enterServer(sid, 'World ' + sid); return; }
+  }
+  const g = cgGame();
+  if (g && g.isInstantMultiplayer) play();
+}
+function initCgGame() {
+  const g = cgGame(); if (!g) return;
+  cgSdkReady = true;
+  cgLoadingStart();
+  cgApplyMute();
+  try { if (g.addSettingsChangeListener) g.addSettingsChangeListener(cgApplyMute); } catch (e) {}
+  try { if (g.addJoinRoomListener) g.addJoinRoomListener(cgJoinInvite); } catch (e) {}
+  let inv = null;
+  try { inv = g.inviteParams; } catch (e) { inv = null; }
+  if (inv) cgJoinInvite(inv);
+  cgTryFinishLoading();
+}
+
+initCrazyGames().then(initCgGame).catch(function () {});
 
 async function loadMe() {
   const data = await api('/me');
@@ -2199,6 +2284,7 @@ async function loadMe() {
   if (data.login && data.login.isNew) {
     setTimeout(() => toast('DAILY REWARD \u00b7 DAY ' + data.login.day, data.login.streak + ' day streak', '$' + fmt(data.login.reward), '#ffb648'), 600);
   }
+  cgAfterLogin();
 }
 
 $('logoutBtn').addEventListener('click', () => {
@@ -5487,6 +5573,7 @@ function onBossDefeated(info) {
   renderBossUi();
   toast('BOSS DEFEATED!', info.name + ' has fallen', '$' + fmt(info.pool) + ' pool', '#ff5c8a');
   burst(window.innerWidth / 2, window.innerHeight * 0.35, RARITIES[5]);
+  cgHappytime();
 }
 // Keep the estimated payout on the boss bar reasonably fresh.
 setInterval(refreshBossPayout, 6000);
