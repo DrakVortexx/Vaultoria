@@ -30,7 +30,12 @@ const warzone = require('./warzone');
 const battlepass = require('./battlepass');
 const moveGuard = require('./move-guard');
 
-const PORT = process.env.PORT || 3000;
+function parsePort(value) {
+  if (value == null || String(value).trim() === '') return null;
+  const port = Number(value);
+  return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
+}
+const PORT = parsePort(process.env.SERVER_PORT) || parsePort(process.env.PORT) || 16142;
 // Never fall back to a hard-coded secret: a predictable key lets anyone forge
 // a token (including the admin one). If the env var is missing we mint a random
 // per-process secret instead, which only means sessions don't survive restarts.
@@ -4362,12 +4367,11 @@ setInterval(() => {
  * ------------------------------------------------------------- */
 initDb()
   .then(() => {
-    server.listen(PORT, () => console.log('[vaultoria] listening on port ' + PORT));
+    server.listen(PORT, '0.0.0.0', () => console.log('[vaultoria] listening on 0.0.0.0:' + PORT));
   })
   .catch(err => {
     console.error('[vaultoria] failed to init DB:', err.message);
-    server.listen(PORT, () => console.log('[vaultoria] listening on port ' + PORT + ' (database unavailable)'));
+    server.listen(PORT, '0.0.0.0', () => console.log('[vaultoria] listening on 0.0.0.0:' + PORT + ' (database unavailable)'));
   });
 
 process.on('SIGTERM', () => { server.close(() => process.exit(0)); });
-
